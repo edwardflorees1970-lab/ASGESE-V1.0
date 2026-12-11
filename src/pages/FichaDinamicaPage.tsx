@@ -1457,7 +1457,11 @@ export function FichaDinamicaPage() {
       }
       setPendingEvidenceFiles({});
     } catch (saveError) {
-      const message = saveError instanceof Error ? saveError.message : "No se pudo guardar la ficha.";
+      const raw = saveError instanceof Error ? saveError.message : "No se pudo guardar la ficha.";
+      // Corte de red o sesion ocupada por otra pestana: el avance sigue en el borrador local.
+      const message = /AbortError|aborted|Failed to fetch|NetworkError|Load failed/i.test(raw)
+        ? "No se pudo conectar para guardar. Tus respuestas siguen en este equipo: revisa tu conexión, cierra otras pestañas de ASGESE y vuelve a pulsar Guardar."
+        : raw;
       setError(message);
       showToast(message, "err");
       setSaving(false);
