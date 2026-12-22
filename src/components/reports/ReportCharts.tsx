@@ -30,16 +30,23 @@ function shortLabel(value: string, max = 32) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
+function normalizeLabel(value: string | null | undefined) {
+  const trimmed = String(value ?? "").trim();
+  return trimmed.length > 0 ? trimmed : "Sin dato";
+}
+
 function withPercentages(data: SeriesItem[]): DisplaySeriesItem[] {
   const total = data.reduce((sum, item) => sum + Number(item.value), 0);
   return data.map((item) => {
+    const cleanLabel = normalizeLabel(item.label);
     const percentage = "percentage" in item && typeof item.percentage === "number"
       ? item.percentage
       : total ? Number(item.value) * 100 / total : 0;
     return {
       ...item,
+      label: cleanLabel,
       percentage,
-      display: shortLabel(item.label),
+      display: shortLabel(cleanLabel),
       valueLabel: `${Number(item.value).toLocaleString("es-PE")} · ${percentFormat.format(percentage)}%`,
     };
   });
@@ -197,16 +204,29 @@ export function BarSeriesPanel({ title, description, data, horizontal = true, li
   );
 }
 
-type DisplayStatusSeriesItem = StatusSeriesItem & { display: string };
+type DisplayStatusSeriesItem = StatusSeriesItem & {
+  display: string;
+  totalIfFinalizedOnly: string;
+  totalIfHasDraft: string;
+};
 
 function withStatusDisplay(data: StatusSeriesItem[]): DisplayStatusSeriesItem[] {
-  return data.map((item) => ({
-    ...item,
-    finalizada: Number(item.finalizada ?? 0),
-    en_proceso: Number(item.en_proceso ?? 0),
-    value: Number(item.value ?? (item.finalizada ?? 0) + (item.en_proceso ?? 0)),
-    display: shortLabel(item.label),
-  }));
+  return data.map((item) => {
+    const cleanLabel = normalizeLabel(item.label);
+    const finalizada = Number(item.finalizada ?? 0);
+    const en_proceso = Number(item.en_proceso ?? 0);
+    const total = Number(item.value ?? finalizada + en_proceso);
+    return {
+      ...item,
+      label: cleanLabel,
+      finalizada,
+      en_proceso,
+      value: total,
+      display: shortLabel(cleanLabel),
+      totalIfFinalizedOnly: en_proceso === 0 && total > 0 ? total.toLocaleString("es-PE") : "",
+      totalIfHasDraft: en_proceso > 0 ? total.toLocaleString("es-PE") : "",
+    };
+  });
 }
 
 function StatusSeriesTooltip({ active, payload, label }: {
@@ -234,7 +254,7 @@ function StatusSeriesBarChart({ data, horizontal, expanded = false }: { data: Di
   return (
     <div style={{ height }} className="min-w-0">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 28, right: expanded ? 38 : 22, bottom: horizontal ? 8 : 72, left: horizontal ? (expanded ? 70 : 30) : 0 }}>
+        <BarChart data={data} layout={horizontal ? "vertical" : "horizontal"} margin={{ top: 28, right: expanded ? 48 : 36, bottom: horizontal ? 8 : 72, left: horizontal ? (expanded ? 70 : 30) : 0 }}>
           <CartesianGrid stroke={EXECUTIVE_CHART.grid} strokeDasharray="3 3" horizontal={!horizontal} vertical={horizontal} />
           {horizontal ? <>
             <XAxis type="number" domain={[0, (maximum: number) => Math.max(1, Math.ceil(maximum * 1.22))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
@@ -245,9 +265,11 @@ function StatusSeriesBarChart({ data, horizontal, expanded = false }: { data: Di
           </>}
           <Tooltip content={<StatusSeriesTooltip />} />
           <Legend formatter={(value) => String(value)} wrapperStyle={{ fontSize: expanded ? 12 : 10 }} />
-          <Bar isAnimationActive={false} stackId="status" dataKey="finalizada" name="Finalizada" fill={EXECUTIVE_CHART.secondary} maxBarSize={expanded ? 34 : 28} />
+          <Bar isAnimationActive={false} stackId="status" dataKey="finalizada" name="Finalizada" fill={EXECUTIVE_CHART.secondary} maxBarSize={expanded ? 34 : 28}>
+            <LabelList dataKey="totalIfFinalizedOnly" position={horizontal ? "right" : "top"} fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 9.5} fontWeight={600} />
+          </Bar>
           <Bar isAnimationActive={false} stackId="status" dataKey="en_proceso" name="En proceso" fill={EXECUTIVE_CHART.warning} radius={horizontal ? [0, 5, 5, 0] : [5, 5, 0, 0]} maxBarSize={expanded ? 34 : 28}>
-            <LabelList dataKey="value" position={horizontal ? "right" : "top"} fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 9} />
+            <LabelList dataKey="totalIfHasDraft" position={horizontal ? "right" : "top"} fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 9.5} fontWeight={600} />
           </Bar>
         </BarChart>
       </ResponsiveContainer>

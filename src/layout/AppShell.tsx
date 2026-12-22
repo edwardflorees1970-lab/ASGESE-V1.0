@@ -201,7 +201,7 @@ export function AppShell() {
     : location.pathname.startsWith("/app/seguimiento")
     ? (location.pathname.includes("instituciones") ? "Seguimiento de IE" : "Seguimiento de especialistas")
     : location.pathname.includes("reportes-analiticos")
-      ? "Reportes analíticos"
+      ? "Reportes personalizados"
       : location.pathname.includes("gestion-monitoreos")
         ? "Crear Monitoreo"
         : location.pathname.includes("indicadores-cdd")
@@ -307,7 +307,7 @@ export function AppShell() {
         />}
         {canViewModule("reportes_analiticos") && <Item
           to="/app/reportes-analiticos"
-          label="Reportes analíticos"
+          label="Reportes BI"
           icon={<SparkIcon />}
           onClick={onItemClick}
           reloadOnClick={inFichaRoute}
