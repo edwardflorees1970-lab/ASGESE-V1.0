@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   aggregateSeries,
   applyCrossFilter,
+  applySlicers,
   buildPivotExportTable,
   buildPivotTable,
   computeBiKpis,
+  extractSlicerOptions,
+  formatRelativeTime,
+  generateSmartNarrative,
   normalizeDimensionValue,
 } from "./biPivotEngine";
 import type { MonitorDetailRow } from "./analyticsReportsApi";
@@ -96,10 +100,32 @@ describe("biPivotEngine", () => {
     });
   });
 
+  it("aplica segmentadores en vivo y extrae opciones con conteo", () => {
+    const opts = extractSlicerOptions(SAMPLE_ROWS);
+    expect(opts.statusCounts).toEqual({ total: 3, final: 2, draft: 1 });
+    expect(opts.distritos[0]).toEqual({ value: "ATE", count: 2 });
+
+    const filtered = applySlicers(SAMPLE_ROWS, { status: "final", nivel: "Primaria", distrito: "", month: "" });
+    expect(filtered).toHaveLength(2);
+    expect(filtered.every((row) => row.status === "final" && row.nivel === "Primaria")).toBe(true);
+  });
+
   it("aplica filtro cruzado interactivo", () => {
     const filtered = applyCrossFilter(SAMPLE_ROWS, { dimension: "distrito", value: "ATE" });
     expect(filtered).toHaveLength(2);
     expect(filtered.every((row) => row.distrito === "ATE")).toBe(true);
+  });
+
+  it("genera resumen inteligente (Smart Narrative) y tiempo relativo", () => {
+    const narrative = generateSmartNarrative(SAMPLE_ROWS, null);
+    expect(narrative.headline).toContain("3 fichas");
+    expect(narrative.headline).toContain("66.7%");
+    expect(narrative.bullets.length).toBeGreaterThanOrEqual(2);
+    expect(narrative.bullets[0]).toContain("ATE");
+
+    const now = new Date("2026-12-22T15:05:00Z");
+    expect(formatRelativeTime(new Date("2026-12-22T15:04:40Z"), now)).toBe("Actualizado ahora");
+    expect(formatRelativeTime(new Date("2026-12-22T15:00:00Z"), now)).toBe("Actualizado hace 5 min");
   });
 
   it("construye tabla dinamica 2D y tabla exportable para Excel/CSV", () => {

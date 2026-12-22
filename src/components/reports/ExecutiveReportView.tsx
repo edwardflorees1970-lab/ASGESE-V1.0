@@ -31,17 +31,17 @@ function MonitorAttentionPanel({ data }: { data: StatusSeriesItem[] }) {
       description="Sin actividad registrada, o con fichas abiertas que nunca finalizan."
     >
       {!rows.length ? (
-        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs text-white/60">
-          <DashboardIcon name="check" className="h-4 w-4 shrink-0 text-emerald-300" />
+        <div className="bi-drawer-box mt-4 flex items-center gap-2.5 rounded-xl border p-3 text-xs bi-muted">
+          <DashboardIcon name="check" className="h-4 w-4 shrink-0 bi-stat-success" />
           Todos los monitores con fichas asignadas registraron actividad y tienen al menos una ficha finalizada.
         </div>
       ) : (
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {rows.map((row, index) => (
-            <div key={`${row.label}-${index}`} className="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.025] p-3">
+            <div key={`${row.label}-${index}`} className="bi-detail-tile flex items-start justify-between gap-3 rounded-xl border p-3">
               <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-white" title={row.label}>{row.label}</div>
-                <div className="mt-0.5 text-[11px] text-white/45">
+                <div className="truncate text-xs font-semibold" title={row.label}>{row.label}</div>
+                <div className="mt-0.5 text-[11px] bi-muted">
                   {row.reason === "sin_actividad" ? "Sin fichas registradas" : `${row.en_proceso} en proceso · 0 finalizadas`}
                 </div>
               </div>

@@ -136,9 +136,14 @@ export async function exportCustomBiPdf(options: {
   kpiPairs: Array<[string, string]>;
   columns: AnalyticsColumn[];
   rows: AnalyticsRow[];
+  narrative?: { headline: string; bullets: string[] };
 }) {
+  const enrichedFilters = options.narrative?.headline
+    ? `${options.filters} | Síntesis: ${options.narrative.headline}`
+    : options.filters;
   await renderOfficialPdf({
     ...options,
+    filters: enrichedFilters,
     dense: options.columns.length > 8,
   });
 }

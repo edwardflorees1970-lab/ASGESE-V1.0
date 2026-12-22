@@ -77,8 +77,8 @@ function SeriesTooltip({ active, payload, label }: {
 export function ReportVisualActions({ onView, onImage }: { onView: () => void; onImage: () => void }) {
   return (
     <div data-export-ignore="true" className="flex shrink-0 gap-1.5 print:hidden">
-      <button type="button" onClick={onView} className="agebre-button rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Ver</button>
-      <button type="button" onClick={onImage} className="agebre-button rounded-lg border-cyan-400/35 bg-cyan-400/10 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200">PNG</button>
+      <button type="button" onClick={onView} className="bi-chip-btn rounded-lg border px-2.5 py-1 text-[11px] font-semibold">Ver</button>
+      <button type="button" onClick={onImage} className="bi-png-btn rounded-lg border px-2.5 py-1 text-[11px] font-semibold">PNG</button>
     </div>
   );
 }
@@ -239,10 +239,10 @@ function StatusSeriesTooltip({ active, payload, label }: {
   if (!item) return null;
   return (
     <div className="dashboard-chart-tooltip min-w-44 rounded-xl border border-white/10 px-3 py-2 shadow-2xl">
-      <div className="mb-1.5 text-[11px] font-semibold text-white/70">{item.label ?? label}</div>
-      <div className="flex items-center justify-between gap-4 text-xs"><span className="text-white/55">Finalizada</span><strong className="text-emerald-300">{item.finalizada.toLocaleString("es-PE")}</strong></div>
-      <div className="mt-1 flex items-center justify-between gap-4 text-xs"><span className="text-white/55">En proceso</span><strong className="text-amber-300">{item.en_proceso.toLocaleString("es-PE")}</strong></div>
-      <div className="mt-1.5 flex items-center justify-between gap-4 border-t border-white/10 pt-1.5 text-xs"><span className="text-white/55">Total</span><strong>{item.value.toLocaleString("es-PE")}</strong></div>
+      <div className="mb-1.5 text-[11px] font-semibold bi-muted">{item.label ?? label}</div>
+      <div className="flex items-center justify-between gap-4 text-xs"><span className="bi-muted">Finalizada</span><strong className="bi-stat-success">{item.finalizada.toLocaleString("es-PE")}</strong></div>
+      <div className="mt-1 flex items-center justify-between gap-4 text-xs"><span className="bi-muted">En proceso</span><strong className="bi-stat-warning">{item.en_proceso.toLocaleString("es-PE")}</strong></div>
+      <div className="bi-divider mt-1.5 flex items-center justify-between gap-4 border-t pt-1.5 text-xs"><span className="bi-muted">Total</span><strong>{item.value.toLocaleString("es-PE")}</strong></div>
     </div>
   );
 }
@@ -281,12 +281,12 @@ function StaticStatusSeriesDetails({ data }: { data: DisplayStatusSeriesItem[] }
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {data.map((item, index) => (
-        <div key={`${item.label}-${index}`} className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-xs">
-          <div className="truncate text-white/55" title={item.label}>{item.label}</div>
+        <div key={`${item.label}-${index}`} className="bi-detail-tile rounded-xl border p-3 text-xs">
+          <div className="truncate bi-muted" title={item.label}>{item.label}</div>
           <div className="mt-1 flex items-baseline justify-between gap-3">
-            <strong className="text-base text-white">{item.value.toLocaleString("es-PE")}</strong>
-            <span className="font-semibold text-emerald-300">{item.finalizada}</span>
-            <span className="font-semibold text-amber-300">{item.en_proceso}</span>
+            <strong className="text-base tabular-nums">{item.value.toLocaleString("es-PE")}</strong>
+            <span className="font-semibold bi-stat-success tabular-nums">{item.finalizada}</span>
+            <span className="font-semibold bi-stat-warning tabular-nums">{item.en_proceso}</span>
           </div>
         </div>
       ))}
@@ -372,7 +372,7 @@ export function QuestionsConsolidatedPanel({ questions }: { questions: QuestionD
     const height = Math.min(isExpanded ? 980 : 760, Math.max(isExpanded ? 300 : 280, rows.length * (isExpanded ? 58 : 48) + 100));
     return <div style={{ height }}><ResponsiveContainer width="100%" height="100%"><BarChart data={rows} layout="vertical" margin={{ top: 12, left: isExpanded ? 36 : 8, right: isExpanded ? 125 : 105, bottom: 30 }}><CartesianGrid stroke="rgba(148,163,184,.12)" strokeDasharray="3 3" /><XAxis type="number" domain={[0, 112]} unit="%" tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} /><YAxis type="category" dataKey="label" interval={0} width={isExpanded ? 112 : 82} tick={{ fill: CHART_LABEL_COLOR, fontSize: 10 }} /><Tooltip formatter={(value, name) => [`${percentFormat.format(Number(value))}%`, String(name)]} labelFormatter={(label, payload) => String(payload?.[0]?.payload?.question ?? label)} /><Legend />{answers.map((answer, index) => <Bar isAnimationActive={false} key={answer} dataKey={answer} fill={COLORS[index % COLORS.length]} maxBarSize={24}><LabelList dataKey={`${answer}__label`} position="right" fill={CHART_LABEL_COLOR} fontSize={isExpanded ? 11 : 9} /></Bar>)}</BarChart></ResponsiveContainer></div>;
   };
-  const details = <div className="space-y-2">{questions.map((question) => <div key={`${question.question_id}-${question.axis}`} className="rounded-xl border border-white/10 bg-white/[0.035] p-3 text-xs"><div className="font-medium text-white/80">Ítem {question.question_order}: {question.question_text}</div><div className="mt-2 flex flex-wrap gap-2">{question.distribution.map((item) => <span key={item.label} className="rounded-lg bg-white/5 px-2 py-1 text-white/60">{item.label}: <strong className="text-cyan-200">{percentFormat.format(item.percentage)}%</strong> ({item.value})</span>)}</div></div>)}</div>;
+  const details = <div className="space-y-2">{questions.map((question) => <div key={`${question.question_id}-${question.axis}`} className="bi-detail-tile rounded-xl border p-3 text-xs"><div className="font-medium">Ítem {question.question_order}: {question.question_text}</div><div className="mt-2 flex flex-wrap gap-2">{question.distribution.map((item) => <span key={item.label} className="bi-drawer-box rounded-lg border px-2 py-1 bi-muted">{item.label}: <strong className="bi-accent-text">{percentFormat.format(item.percentage)}%</strong> ({item.value})</span>)}</div></div>)}</div>;
   const openForExport = () => { setAutoExport(true); setExpanded(true); };
   return <>
     <DashboardPanel title="Consolidado de resultados por pregunta" description="Todas las preguntas y sus porcentajes por alternativa" action={<ReportVisualActions onView={() => setExpanded(true)} onImage={openForExport} />}><div data-export-expand="true" className="mt-4 max-h-[42rem] overflow-y-auto overflow-x-hidden">{rows.length ? chart(false) : <EmptyChart />}</div></DashboardPanel>
@@ -386,7 +386,7 @@ export function CrossMatrixTable({ title, rows, rowKey }: { title: string; rows:
   const expandedWidth = Math.min(1100, labelWidth + (matrix.columns.length + 1) * 96);
   const [expanded, setExpanded] = useState(false);
   const [autoExport, setAutoExport] = useState(false);
-  const table = (large: boolean) => <div className={`overflow-auto rounded-xl border border-white/10 ${large ? "flex justify-center" : "max-h-96"}`}><table style={large ? { width: `${expandedWidth}px`, maxWidth: "100%" } : undefined} className={`${large ? "table-auto" : "w-full min-w-[560px]"} text-left text-[10px] sm:text-xs`}><thead className="sticky top-0 bg-slate-950 text-white/55"><tr><th style={large ? { width: labelWidth } : undefined} className="px-2.5 py-2">{rowKey === "monitor" ? "Monitor" : "REI"}</th>{matrix.columns.map((column) => <th key={column} className="px-2.5 py-2 text-right">{column}</th>)}<th className="px-2.5 py-2 text-right">Total</th></tr></thead><tbody>{matrix.rows.map((row) => <tr key={row.label} className="border-t border-white/10"><td className={`${large ? "whitespace-normal" : "max-w-64 truncate"} px-2.5 py-2`} title={row.label}>{row.label}</td>{matrix.columns.map((column) => <td key={column} className="px-2.5 py-2 text-right text-white/70">{row.values[column] ?? 0}</td>)}<td className="px-2.5 py-2 text-right font-semibold">{row.total}</td></tr>)}</tbody></table></div>;
+  const table = (large: boolean) => <div className={`bi-table-wrap overflow-auto rounded-xl border ${large ? "flex justify-center" : "max-h-96"}`}><table style={large ? { width: `${expandedWidth}px`, maxWidth: "100%" } : undefined} className={`bi-pivot-table ${large ? "table-auto" : "w-full min-w-[560px]"} text-left text-[10px] sm:text-xs`}><thead><tr><th style={large ? { width: labelWidth } : undefined} className="bi-pivot-th px-2.5 py-2">{rowKey === "monitor" ? "Monitor" : "REI"}</th>{matrix.columns.map((column) => <th key={column} className="bi-pivot-th px-2.5 py-2 text-right">{column}</th>)}<th className="bi-pivot-th is-total-col px-2.5 py-2 text-right">Total</th></tr></thead><tbody>{matrix.rows.map((row) => <tr key={row.label} className="bi-pivot-tr"><td className={`bi-pivot-td ${large ? "whitespace-normal" : "max-w-64 truncate"} px-2.5 py-2`} title={row.label}>{row.label}</td>{matrix.columns.map((column) => <td key={column} className="bi-pivot-td px-2.5 py-2 text-right bi-muted tabular-nums">{row.values[column] ?? 0}</td>)}<td className="bi-pivot-td is-total-col px-2.5 py-2 text-right font-semibold tabular-nums">{row.total}</td></tr>)}</tbody></table></div>;
   const openForExport = () => { setAutoExport(true); setExpanded(true); };
   return <>
     <DashboardPanel title={title} action={<ReportVisualActions onView={() => setExpanded(true)} onImage={openForExport} />}><div className="mt-4">{table(false)}</div></DashboardPanel>
@@ -401,7 +401,7 @@ export function ResponseMatrixTable({ title, rows, limit = 100 }: { title: strin
   const expandedWidth = Math.min(1200, labelWidth + answerWidths.reduce((sum, width) => sum + width, 0));
   const [expanded, setExpanded] = useState(false);
   const [autoExport, setAutoExport] = useState(false);
-  const table = (large: boolean) => <div className={`overflow-auto rounded-xl border border-white/10 ${large ? "flex justify-center" : "max-h-96"}`}><table style={large ? { width: `${expandedWidth}px`, maxWidth: "100%" } : undefined} className={`${large ? "table-auto" : "w-full min-w-[520px]"} text-left text-[10px] sm:text-xs`}><thead className="sticky top-0 bg-slate-950 text-white/55"><tr><th style={large ? { width: labelWidth } : undefined} className="px-2.5 py-2">Dimensión</th>{matrix.columns.map((column, index) => <th key={column} style={large ? { width: answerWidths[index] } : undefined} className="px-2.5 py-2 text-right">{column}</th>)}</tr></thead><tbody>{matrix.rows.map(([label, values]) => <tr key={label} className="border-t border-white/10"><td className={`${large ? "whitespace-normal" : "max-w-72 truncate"} px-2.5 py-2`} title={label}>{label}</td>{matrix.columns.map((column) => <td key={column} className="px-2.5 py-2 text-right text-white/70">{values[column] === undefined ? "—" : `${values[column].toFixed(1)} %`}</td>)}</tr>)}</tbody></table></div>;
+  const table = (large: boolean) => <div className={`bi-table-wrap overflow-auto rounded-xl border ${large ? "flex justify-center" : "max-h-96"}`}><table style={large ? { width: `${expandedWidth}px`, maxWidth: "100%" } : undefined} className={`bi-pivot-table ${large ? "table-auto" : "w-full min-w-[520px]"} text-left text-[10px] sm:text-xs`}><thead><tr><th style={large ? { width: labelWidth } : undefined} className="bi-pivot-th px-2.5 py-2">Dimensión</th>{matrix.columns.map((column, index) => <th key={column} style={large ? { width: answerWidths[index] } : undefined} className="bi-pivot-th px-2.5 py-2 text-right">{column}</th>)}</tr></thead><tbody>{matrix.rows.map(([label, values]) => <tr key={label} className="bi-pivot-tr"><td className={`bi-pivot-td ${large ? "whitespace-normal" : "max-w-72 truncate"} px-2.5 py-2`} title={label}>{label}</td>{matrix.columns.map((column) => <td key={column} className="bi-pivot-td px-2.5 py-2 text-right bi-muted tabular-nums">{values[column] === undefined ? "—" : `${values[column].toFixed(1)} %`}</td>)}</tr>)}</tbody></table></div>;
   const openForExport = () => { setAutoExport(true); setExpanded(true); };
   return <>
     <DashboardPanel title={title} action={<ReportVisualActions onView={() => setExpanded(true)} onImage={openForExport} />}><div className="mt-4">{table(false)}</div></DashboardPanel>

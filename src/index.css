@@ -3113,9 +3113,9 @@ button:hover .agebre-action-icon {
 .matrix-table th, .matrix-table td { transition: background-color 120ms ease; }
 
 /* ==========================================================================
-   ASGESE BI Studio — Módulo de Reportes Institucionales Personalizados
-   Estética analítica diferenciada (Azul institucional + Cian ejecutivo),
-   soporte completo claro/oscuro, tablas dinámicas y salida oficial A4.
+   ASGESE BI Studio — Estudio de Reportes Institucionales estilo Power BI
+   Soporte completo claro/oscuro, 4 paletas dinámicas, dot-grid canvas,
+   panel derecho acoplable, barra de hojas inferior e impresión oficial A4.
    ========================================================================== */
 .bi-studio-page {
   --bi-accent: #185fa5;
@@ -3124,6 +3124,7 @@ button:hover .agebre-action-icon {
   --bi-border: var(--app-border);
   --bi-surface: var(--app-surface);
   --bi-surface-2: var(--app-surface-2);
+  --bi-dot: rgba(24, 95, 165, 0.14);
   --analytics-accent: var(--bi-accent);
   --analytics-accent-strong: var(--bi-accent-strong);
   --analytics-accent-soft: var(--bi-accent-soft);
@@ -3131,21 +3132,63 @@ button:hover .agebre-action-icon {
   color: var(--app-text);
 }
 
+.bi-studio-page[data-bi-theme="emerald_mgmt"] {
+  --bi-accent: #059669;
+  --bi-accent-strong: #047857;
+  --bi-dot: rgba(5, 150, 105, 0.14);
+}
+.bi-studio-page[data-bi-theme="slate_exec"] {
+  --bi-accent: #334155;
+  --bi-accent-strong: #1e293b;
+  --bi-dot: rgba(51, 65, 85, 0.14);
+}
+.bi-studio-page[data-bi-theme="amber_alert"] {
+  --bi-accent: #c2410c;
+  --bi-accent-strong: #9a3412;
+  --bi-dot: rgba(194, 65, 12, 0.14);
+}
+
 [data-theme="dark"] .bi-studio-page {
-  --bi-accent: #2ea8e6;
-  --bi-accent-strong: #67c7f5;
+  --bi-accent: #38bdf8;
+  --bi-accent-strong: #7dd3fc;
   --bi-accent-soft: color-mix(in srgb, var(--bi-accent) 14%, var(--app-surface));
+  --bi-dot: rgba(148, 163, 184, 0.14);
+}
+[data-theme="dark"] .bi-studio-page[data-bi-theme="emerald_mgmt"] {
+  --bi-accent: #34d399;
+  --bi-accent-strong: #6ee7b7;
+}
+[data-theme="dark"] .bi-studio-page[data-bi-theme="slate_exec"] {
+  --bi-accent: #60a5fa;
+  --bi-accent-strong: #93c5fd;
+}
+[data-theme="dark"] .bi-studio-page[data-bi-theme="amber_alert"] {
+  --bi-accent: #fb923c;
+  --bi-accent-strong: #fdba74;
 }
 
 .bi-muted { color: var(--app-muted); }
 .bi-accent-text { color: var(--bi-accent); }
 .bi-divider { border-color: var(--bi-border); }
 .bi-spinner { border-color: var(--bi-accent); border-top-color: transparent; }
+.bi-stat-success { color: var(--app-success); }
+.bi-stat-warning { color: var(--app-warning); }
+[data-theme="dark"] .bi-stat-success { color: #6ee7b7; }
+[data-theme="dark"] .bi-stat-warning { color: #fcd34d; }
 
-.bi-studio-topbar {
+.bi-png-btn {
+  color: var(--bi-accent-strong);
+  background: var(--bi-accent-soft);
+  border-color: color-mix(in srgb, var(--bi-accent) 34%, var(--bi-border));
+}
+.bi-png-btn:hover {
+  border-color: var(--bi-accent);
+}
+
+/* Ribbon compacta de 1 fila */
+.bi-ribbon-bar {
   background:
-    radial-gradient(900px 260px at 0% 0%, color-mix(in srgb, var(--bi-accent) 12%, transparent), transparent 62%),
-    var(--bi-surface);
+    linear-gradient(105deg, color-mix(in srgb, var(--bi-accent) 9%, var(--bi-surface)), var(--bi-surface) 58%);
   border-color: var(--bi-border);
   border-top: 3px solid var(--bi-accent);
   box-shadow: var(--app-shadow-sm);
@@ -3158,17 +3201,17 @@ button:hover .agebre-action-icon {
   background: linear-gradient(135deg, var(--bi-accent), var(--bi-accent-strong));
   box-shadow: 0 2px 8px color-mix(in srgb, var(--bi-accent) 28%, transparent);
 }
+[data-theme="dark"] .bi-studio-badge { color: #041624; }
 
 .bi-studio-page .bi-title-input {
   color: var(--app-text);
-  margin-left: -0.5rem;
   border-color: transparent;
   background: transparent;
   box-shadow: none;
 }
 .bi-studio-page .bi-title-input:hover {
   background: color-mix(in srgb, var(--bi-accent) 6%, transparent);
-  border-color: color-mix(in srgb, var(--bi-accent) 24%, var(--bi-border));
+  border-color: color-mix(in srgb, var(--bi-accent) 26%, var(--bi-border));
 }
 .bi-studio-page .bi-title-input:focus {
   background: var(--bi-surface-2);
@@ -3177,12 +3220,26 @@ button:hover .agebre-action-icon {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--bi-accent) 16%, transparent);
 }
 
+.bi-theme-swatches {
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
+}
+.bi-swatch-dot {
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.16);
+}
+.bi-swatch-dot.is-active {
+  transform: scale(1.18);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--bi-accent);
+}
+
 .bi-toolbar-btn {
   color: var(--app-text);
   background: var(--bi-surface-2);
   border-color: var(--bi-border);
 }
-.bi-toolbar-btn:hover {
+.bi-toolbar-btn:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--bi-accent) 48%, var(--bi-border));
   background: color-mix(in srgb, var(--bi-accent) 8%, var(--bi-surface-2));
 }
@@ -3191,52 +3248,50 @@ button:hover .agebre-action-icon {
   border-color: var(--bi-accent);
   background: var(--bi-accent-soft);
 }
-.bi-toolbar-sep { background: var(--bi-border); }
 
-.analytics-export-action.is-print {
-  color: var(--bi-accent-strong);
-  background: color-mix(in srgb, var(--bi-accent) 9%, transparent);
-  border-color: color-mix(in srgb, var(--bi-accent) 30%, transparent);
-}
-[data-theme="dark"] .analytics-export-action.is-print {
-  color: #93d9ff;
-}
-
-.bi-ribbon { border-color: var(--bi-border); }
-
-.bi-mode-tab {
-  color: var(--app-muted);
-  background: transparent;
-  border-color: transparent;
-}
-.bi-mode-tab:hover {
-  color: var(--app-text);
-  background: var(--bi-surface-2);
-  border-color: var(--bi-border);
-}
-.bi-mode-tab.is-active {
-  color: #ffffff;
-  background: var(--bi-accent);
-  border-color: var(--bi-accent-strong);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--bi-accent) 28%, transparent);
-}
-[data-theme="dark"] .bi-mode-tab.is-active {
-  color: #061826;
-}
-
-.bi-template-card {
+.bi-export-menu {
   background: var(--bi-surface);
   border-color: var(--bi-border);
   color: var(--app-text);
 }
-.bi-template-card:hover {
-  border-color: color-mix(in srgb, var(--bi-accent) 52%, var(--bi-border));
-  transform: translateY(-1px);
+[data-theme="dark"] .bi-export-menu { background: #0d1d31; }
+.bi-export-item { color: var(--app-text); }
+.bi-export-item:hover { background: var(--bi-accent-soft); }
+
+/* Segmentadores en vivo y chips removibles */
+.bi-slicer-strip {
+  background: var(--bi-surface);
+  border-color: var(--bi-border);
   box-shadow: var(--app-shadow-xs);
 }
-.bi-template-card.is-active {
+.bi-slicer-select {
+  color: var(--app-text);
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
+}
+.bi-slicer-select:focus {
+  outline: none;
   border-color: var(--bi-accent);
+}
+
+.bi-active-chip {
+  color: var(--bi-accent-strong);
   background: var(--bi-accent-soft);
+  border-color: color-mix(in srgb, var(--bi-accent) 42%, var(--bi-border));
+}
+.bi-active-chip:hover {
+  background: color-mix(in srgb, var(--bi-accent) 18%, var(--bi-surface));
+}
+.bi-has-active {
+  border-color: var(--bi-accent) !important;
+  color: var(--bi-accent-strong) !important;
+  background: var(--bi-accent-soft) !important;
+}
+
+.bi-progress-stepper {
+  color: var(--bi-accent-strong);
+  background: var(--bi-accent-soft);
+  border-color: color-mix(in srgb, var(--bi-accent) 36%, var(--bi-border));
 }
 
 .bi-status-toast {
@@ -3251,70 +3306,138 @@ button:hover .agebre-action-icon {
   border-color: var(--bi-border);
 }
 
-/* Panel lateral de filtros sin solapamiento */
-.bi-filter-panel {
-  border-top: 3px solid var(--bi-accent);
+/* Lienzo estilo Power BI Desktop con cuadrícula sutil de puntos */
+.bi-dot-canvas {
+  background-color: color-mix(in srgb, var(--bi-surface-2) 65%, var(--app-bg));
+  background-image: radial-gradient(var(--bi-dot) 1.15px, transparent 1.15px);
+  background-size: 18px 18px;
+  border-color: var(--bi-border);
+}
+
+/* Resumen inteligente (Smart Narrative) */
+.bi-narrative-card {
+  background:
+    linear-gradient(125deg, color-mix(in srgb, var(--bi-accent) 8%, var(--bi-surface)), var(--bi-surface) 60%);
+  border-color: color-mix(in srgb, var(--bi-accent) 30%, var(--bi-border));
+  box-shadow: var(--app-shadow-xs);
+}
+.bi-narrative-badge {
+  color: var(--bi-accent-strong);
+  background: var(--bi-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--bi-accent) 28%, transparent);
+}
+.bi-narrative-bullet {
+  background: color-mix(in srgb, var(--bi-surface-2) 72%, var(--bi-surface));
+  border-color: var(--bi-border);
+  color: var(--app-text);
+}
+
+/* Panel derecho acoplable (Inspector Power BI) */
+.bi-inspector-panel {
   background: var(--bi-surface);
   border-color: var(--bi-border);
-  max-height: calc(100dvh - 5.5rem);
+  box-shadow: var(--app-shadow-sm);
 }
-.bi-filter-header {
+.bi-inspector-header {
+  background: var(--bi-surface-2);
   border-color: var(--bi-border);
+}
+.bi-inspector-tab {
+  color: var(--app-muted);
+  border-bottom-color: transparent;
+}
+.bi-inspector-tab:hover { color: var(--app-text); }
+.bi-inspector-tab.is-active {
+  color: var(--bi-accent-strong);
+  border-bottom-color: var(--bi-accent);
   background: var(--bi-surface);
 }
-.bi-filter-scroll {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.bi-inspector-body { overscroll-behavior: contain; }
+
+.bi-glyph-btn {
+  color: var(--app-muted);
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
 }
+.bi-glyph-btn:hover:not(:disabled) {
+  color: var(--app-text);
+  border-color: color-mix(in srgb, var(--bi-accent) 46%, var(--bi-border));
+  background: var(--bi-accent-soft);
+}
+.bi-glyph-btn.is-active {
+  color: var(--bi-accent-strong);
+  border-color: var(--bi-accent);
+  background: var(--bi-accent-soft);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bi-accent) 35%, transparent);
+}
+
+.bi-field-row {
+  color: var(--app-text);
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
+}
+.bi-field-row:hover {
+  border-color: color-mix(in srgb, var(--bi-accent) 44%, var(--bi-border));
+}
+.bi-field-row.is-active {
+  background: var(--bi-accent-soft);
+  border-color: var(--bi-accent);
+}
+.bi-field-badge.is-metric {
+  color: var(--app-success);
+  background: color-mix(in srgb, var(--app-success) 14%, transparent);
+}
+.bi-field-badge.is-dim {
+  color: var(--bi-accent-strong);
+  background: var(--bi-accent-soft);
+}
+.bi-field-badge.is-question {
+  color: var(--app-warning);
+  background: color-mix(in srgb, var(--app-warning) 15%, transparent);
+}
+
+/* Acordeón de filtros con vista previa (Video 11) */
+.bi-accordion {
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
+}
+.bi-accordion-summary { list-style: none; }
+.bi-accordion-summary::-webkit-details-marker { display: none; }
+.bi-accordion[open] .bi-accordion-chevron { transform: rotate(180deg); }
+.bi-accordion-body {
+  background: var(--bi-surface);
+  border-color: var(--bi-border);
+  border-bottom-left-radius: 0.75rem;
+  border-bottom-right-radius: 0.75rem;
+}
+
 .bi-filter-footer {
   border-color: var(--bi-border);
   background: var(--bi-surface);
   box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.06);
 }
 [data-theme="dark"] .bi-filter-footer {
-  box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.3);
 }
 
 .bi-count-badge {
   color: #ffffff;
   background: var(--bi-accent);
 }
-[data-theme="dark"] .bi-count-badge {
-  color: #061826;
-}
+[data-theme="dark"] .bi-count-badge { color: #041624; }
 
 .bi-generate-action {
   color: #ffffff;
   background: linear-gradient(135deg, var(--bi-accent), var(--bi-accent-strong));
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--bi-accent) 30%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--bi-accent) 28%, transparent);
 }
 .bi-generate-action:hover:not(:disabled) {
   filter: brightness(1.06);
   transform: translateY(-1px);
 }
-[data-theme="dark"] .bi-generate-action {
-  color: #041624;
-}
+[data-theme="dark"] .bi-generate-action { color: #041624; }
 
-/* Barra de filtro cruzado */
-.bi-crossfilter-bar {
-  background: var(--bi-surface);
-  border-color: var(--bi-border);
-  color: var(--app-text);
-}
-.bi-crossfilter-bar.is-active {
-  background: var(--bi-accent-soft);
-  border-color: color-mix(in srgb, var(--bi-accent) 48%, var(--bi-border));
-}
-.bi-crossfilter-pill {
-  color: #ffffff;
-  background: var(--bi-accent);
-}
-[data-theme="dark"] .bi-crossfilter-pill {
-  color: #061826;
-}
-
-/* Tarjetas KPI configurables */
+/* Tarjetas KPI y visualizaciones en lienzo */
 .bi-kpi-card {
   background: var(--bi-surface);
   border-color: var(--bi-border);
@@ -3330,28 +3453,32 @@ button:hover .agebre-action-icon {
 .bi-kpi-card.is-tone-emerald { border-left-color: var(--app-success); }
 .bi-kpi-card.is-tone-amber { border-left-color: var(--app-warning); }
 
-.bi-kpi-bar {
-  background: color-mix(in srgb, var(--bi-accent) 14%, var(--bi-surface-2));
-}
-.bi-kpi-bar-fill {
-  background: linear-gradient(90deg, var(--app-success), var(--bi-accent));
-}
+.bi-kpi-bar { background: color-mix(in srgb, var(--bi-accent) 14%, var(--bi-surface-2)); }
+.bi-kpi-bar-fill { background: linear-gradient(90deg, var(--app-success), var(--bi-accent)); }
 
-/* Tarjetas de visualizaciones, controles y cajones */
 .bi-widget-card {
   color: var(--app-text);
   background: var(--bi-surface);
   border-color: var(--bi-border);
   box-shadow: var(--app-shadow-sm);
 }
-
-.bi-drawer-box,
-.bi-pivot-wells {
-  color: var(--app-text);
-  background: var(--bi-surface-2);
-  border-color: var(--bi-border);
+.bi-canvas-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.bi-canvas-card:hover {
+  border-color: color-mix(in srgb, var(--bi-accent) 38%, var(--bi-border));
+}
+.bi-canvas-card.is-selected {
+  border-color: var(--bi-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bi-accent) 18%, transparent), var(--app-shadow-sm);
+}
+.bi-selected-pill {
+  color: var(--bi-accent-strong);
+  background: var(--bi-accent-soft);
 }
 
+.bi-drawer-box,
+.bi-pivot-wells,
 .bi-detail-tile {
   color: var(--app-text);
   background: var(--bi-surface-2);
@@ -3369,6 +3496,13 @@ button:hover .agebre-action-icon {
   outline: none;
   border-color: var(--bi-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bi-accent) 18%, transparent);
+}
+.bi-field-input.is-invalid {
+  border-color: var(--app-danger) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--app-danger) 20%, transparent);
+}
+.bi-field-input.is-valid {
+  border-color: var(--app-success) !important;
 }
 
 .bi-chip-btn {
@@ -3392,7 +3526,7 @@ button:hover .agebre-action-icon {
   background: var(--bi-accent);
 }
 .bi-primary-pill:hover { filter: brightness(1.07); }
-[data-theme="dark"] .bi-primary-pill { color: #051826; }
+[data-theme="dark"] .bi-primary-pill { color: #041624; }
 
 .bi-toggle-pill {
   color: var(--app-muted);
@@ -3409,19 +3543,49 @@ button:hover .agebre-action-icon {
   background: var(--bi-surface-2);
   border-color: var(--bi-border);
 }
-.bi-chart-switch-btn {
-  color: var(--app-muted);
-}
-.bi-chart-switch-btn:hover {
-  color: var(--app-text);
-}
+.bi-chart-switch-btn { color: var(--app-muted); }
+.bi-chart-switch-btn:hover { color: var(--app-text); }
 .bi-chart-switch-btn.is-active {
   color: #ffffff;
   background: var(--bi-accent);
 }
-[data-theme="dark"] .bi-chart-switch-btn.is-active {
-  color: #061826;
+[data-theme="dark"] .bi-chart-switch-btn.is-active { color: #041624; }
+
+.bi-template-card {
+  background: var(--bi-surface-2);
+  border-color: var(--bi-border);
+  color: var(--app-text);
 }
+.bi-template-card.is-recommended {
+  background: color-mix(in srgb, var(--bi-accent) 7%, var(--bi-surface));
+  border-color: color-mix(in srgb, var(--bi-accent) 48%, var(--bi-border));
+}
+.bi-template-card.is-active {
+  border-color: var(--bi-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bi-accent) 18%, transparent);
+}
+
+/* Barra inferior de Hojas estilo Power BI Desktop / Excel */
+.bi-sheet-bar {
+  background: color-mix(in srgb, var(--bi-surface) 95%, transparent);
+  border-color: var(--bi-border);
+  backdrop-filter: blur(10px);
+}
+.bi-sheet-tab {
+  color: var(--app-muted);
+  background: transparent;
+  border-color: transparent;
+}
+.bi-sheet-tab:hover {
+  color: var(--app-text);
+  background: var(--bi-surface-2);
+}
+.bi-sheet-tab.is-active {
+  color: #ffffff;
+  background: var(--bi-accent);
+  border-color: var(--bi-accent-strong);
+}
+[data-theme="dark"] .bi-sheet-tab.is-active { color: #041624; }
 
 /* Tabla dinámica multidimensional (Pivot Table) */
 .bi-table-wrap {
@@ -3451,15 +3615,9 @@ button:hover .agebre-action-icon {
   border-top: 1px solid var(--bi-border);
   transition: background-color 140ms ease;
 }
-.bi-pivot-tr:hover {
-  background: color-mix(in srgb, var(--bi-accent) 6%, transparent);
-}
-.bi-pivot-tr.is-selected {
-  background: color-mix(in srgb, var(--bi-accent) 14%, transparent);
-}
-.bi-pivot-td {
-  color: var(--app-text);
-}
+.bi-pivot-tr:hover { background: color-mix(in srgb, var(--bi-accent) 6%, transparent); }
+.bi-pivot-tr.is-selected { background: color-mix(in srgb, var(--bi-accent) 14%, transparent); }
+.bi-pivot-td { color: var(--app-text); }
 .bi-pivot-td.is-total-col,
 .bi-pivot-th.is-total-col {
   border-left: 1px solid var(--bi-border);
@@ -3469,34 +3627,22 @@ button:hover .agebre-action-icon {
   border-top: 2px solid var(--bi-border);
   background: var(--bi-surface-2);
 }
-.bi-pivot-total-row .is-sticky-col {
-  background: var(--bi-surface-2);
-}
+.bi-pivot-total-row .is-sticky-col { background: var(--bi-surface-2); }
 .bi-zero {
   color: var(--app-muted);
   opacity: 0.72;
 }
-.bi-filter-panel .dashboard-control {
-  font-size: 0.8125rem;
-  font-weight: 500;
-}
-[data-theme="dark"] .bi-filter-panel .report-filter-reset:disabled {
-  color: rgba(226, 232, 240, 0.65);
-  opacity: 0.55;
-}
-.bi-pivot-row-btn {
-  color: var(--app-text);
-}
-
-@media (max-width: 1023px) {
-  .bi-filter-panel {
-    max-height: none;
-  }
-}
+.bi-pivot-row-btn { color: var(--app-text); }
 
 @media print {
+  .bi-studio-page .bi-dot-canvas {
+    background: #ffffff !important;
+    border: none !important;
+    padding: 0 !important;
+  }
   .bi-studio-page .bi-widget-card,
-  .bi-studio-page .bi-kpi-card {
+  .bi-studio-page .bi-kpi-card,
+  .bi-studio-page .bi-narrative-card {
     break-inside: avoid;
     background: #ffffff !important;
     border-color: #cbd5e1 !important;

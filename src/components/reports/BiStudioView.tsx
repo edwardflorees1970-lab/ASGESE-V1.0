@@ -18,12 +18,10 @@ import {
   YAxis,
 } from "recharts";
 import { DashboardIcon, EmptyChart } from "../dashboard/DashboardWidgets";
-import { EXECUTIVE_CHART, EXECUTIVE_CHART_COLORS } from "../../lib/designSystem";
-import type { MonitorDetailRow } from "../../lib/analyticsReportsApi";
+import { EXECUTIVE_CHART } from "../../lib/designSystem";
+import type { MonitorDetailRow, QuestionDistribution } from "../../lib/analyticsReportsApi";
 import {
   aggregateSeries,
-  applyCrossFilter,
-  BI_CHART_TYPES,
   BI_DIMENSIONS,
   BI_KPI_DEFINITIONS,
   BI_METRICS,
@@ -32,6 +30,7 @@ import {
   dimensionLabel,
   dimensionShortLabel,
   formatBiMetricValue,
+  generateSmartNarrative,
   isPercentMetric,
   metricLabel,
   type BiAggregatedItem,
@@ -41,13 +40,11 @@ import {
   type BiKpiKey,
   type BiMetricKey,
   type BiPivotConfig,
-  type BiSortBy,
-  type BiTopN,
+  type BiThemePalette,
   type BiWidgetConfig,
 } from "../../lib/biPivotEngine";
 import { ReportVisualActions, ReportVisualModal } from "./ReportCharts";
 
-const COLORS = EXECUTIVE_CHART_COLORS;
 const CHART_TICK_COLOR = "var(--report-chart-tick)";
 const CHART_LABEL_COLOR = "var(--report-chart-label)";
 const numberFmt = new Intl.NumberFormat("es-PE");
@@ -69,11 +66,13 @@ function BiChartTooltip({
   payload,
   metric,
   chartType,
+  isQuestion = false,
 }: {
   active?: boolean;
   payload?: Array<{ payload?: DisplayBiItem }>;
   metric: BiMetricKey;
   chartType: BiChartType;
+  isQuestion?: boolean;
 }) {
   if (!active || !payload?.length) return null;
   const item = payload[0]?.payload;
@@ -81,15 +80,26 @@ function BiChartTooltip({
   return (
     <div className="dashboard-chart-tooltip min-w-48 rounded-xl border px-3 py-2.5 shadow-2xl">
       <div className="mb-1.5 text-xs font-semibold">{item.label}</div>
-      {chartType === "bar_stacked" ? (
+      {isQuestion ? (
+        <>
+          <div className="flex items-center justify-between gap-4 text-xs">
+            <span className="bi-muted">Respuestas</span>
+            <strong className="tabular-nums">{numberFmt.format(item.value)}</strong>
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-4 text-xs">
+            <span className="bi-muted">Porcentaje</span>
+            <strong className="tabular-nums bi-accent-text">{pctFmt.format(item.percentage)}%</strong>
+          </div>
+        </>
+      ) : chartType === "bar_stacked" ? (
         <>
           <div className="flex items-center justify-between gap-4 text-xs">
             <span className="bi-muted">Finalizadas</span>
-            <strong className="tabular-nums text-emerald-500">{numberFmt.format(item.finalizada)}</strong>
+            <strong className="tabular-nums bi-stat-success">{numberFmt.format(item.finalizada)}</strong>
           </div>
           <div className="mt-1 flex items-center justify-between gap-4 text-xs">
             <span className="bi-muted">En proceso</span>
-            <strong className="tabular-nums text-amber-500">{numberFmt.format(item.en_proceso)}</strong>
+            <strong className="tabular-nums bi-stat-warning">{numberFmt.format(item.en_proceso)}</strong>
           </div>
           <div className="bi-divider mt-1.5 flex items-center justify-between gap-4 border-t pt-1.5 text-xs">
             <span className="bi-muted">Total</span>
@@ -99,6 +109,7 @@ function BiChartTooltip({
             <span className="bi-muted">Tasa de cierre</span>
             <strong className="tabular-nums">{pctFmt.format(item.completionRate)}%</strong>
           </div>
+          <div className="mt-1.5 text-[10px] bi-muted">Clic para aplicar filtro cruzado</div>
         </>
       ) : (
         <>
@@ -118,9 +129,9 @@ function BiChartTooltip({
               {numberFmt.format(item.finalizada)} / {numberFmt.format(item.en_proceso)}
             </span>
           </div>
+          <div className="mt-1.5 text-[10px] bi-muted">Clic para aplicar filtro cruzado</div>
         </>
       )}
-      <div className="mt-1.5 text-[10px] bi-muted">Clic para filtrar el lienzo</div>
     </div>
   );
 }
@@ -128,29 +139,34 @@ function BiChartTooltip({
 function DynamicChartRenderer({
   data,
   widget,
+  theme,
   expanded = false,
   activeValue,
   onSelectCategory,
 }: {
   data: DisplayBiItem[];
   widget: BiWidgetConfig;
+  theme: BiThemePalette;
   expanded?: boolean;
   activeValue: string | null;
-  onSelectCategory: (label: string) => void;
+  onSelectCategory?: (label: string) => void;
 }) {
   if (!data.length) return <EmptyChart />;
 
+  const isQuestion = widget.kind === "question";
+  const showLabels = widget.showLabels !== false;
   const horizontal = widget.chartType === "bar_horizontal" || widget.chartType === "bar_stacked";
   const height =
     widget.chartType === "donut"
-      ? expanded ? 430 : 300
+      ? expanded ? 430 : 285
       : widget.chartType === "line" || widget.chartType === "area"
-        ? expanded ? 400 : 285
+        ? expanded ? 400 : 270
         : horizontal
-          ? Math.min(expanded ? 860 : 540, Math.max(expanded ? 280 : 240, data.length * (expanded ? 42 : 34) + 74))
-          : expanded ? 430 : 300;
+          ? Math.min(expanded ? 860 : 520, Math.max(expanded ? 280 : 230, data.length * (expanded ? 42 : 33) + 68))
+          : expanded ? 430 : 285;
 
   const handleItemClick = (entry: unknown) => {
+    if (!onSelectCategory) return;
     const label = (entry as { label?: string; payload?: { label?: string } } | null)?.label
       ?? (entry as { payload?: { label?: string } } | null)?.payload?.label;
     if (label) onSelectCategory(label);
@@ -172,7 +188,7 @@ function DynamicChartRenderer({
       outerRadius?: number;
       payload?: DisplayBiItem;
     }) => {
-      if (!payload || payload.percentage < 4.5) return null;
+      if (!showLabels || !payload || payload.percentage < 4.5) return null;
       const radius = innerRadius + (outerRadius - innerRadius) * 0.56;
       const radians = (-midAngle * Math.PI) / 180;
       const x = cx + radius * Math.cos(radians);
@@ -196,25 +212,25 @@ function DynamicChartRenderer({
               nameKey="label"
               cx="50%"
               cy="45%"
-              innerRadius={expanded ? 74 : 46}
-              outerRadius={expanded ? 148 : 94}
+              innerRadius={expanded ? 74 : 44}
+              outerRadius={expanded ? 148 : 90}
               paddingAngle={2}
               label={renderPieLabel}
               labelLine={false}
               onClick={handleItemClick}
-              style={{ cursor: "pointer" }}
+              style={{ cursor: onSelectCategory ? "pointer" : "default" }}
             >
               {data.map((item, idx) => (
                 <Cell
                   key={`${item.label}-${idx}`}
-                  fill={COLORS[idx % COLORS.length]}
+                  fill={theme.colors[idx % theme.colors.length]}
                   fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 1}
                   stroke={activeValue === item.label ? "#ffffff" : "transparent"}
                   strokeWidth={activeValue === item.label ? 2 : 0}
                 />
               ))}
             </Pie>
-            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} />} />
+            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} isQuestion={isQuestion} />} />
             <Legend
               formatter={(value) => <span style={{ color: "var(--app-text)" }}>{truncateLabel(String(value), expanded ? 32 : 22)}</span>}
               wrapperStyle={{ fontSize: expanded ? 12 : 11 }}
@@ -229,22 +245,22 @@ function DynamicChartRenderer({
     return (
       <div style={{ height }} className="min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 24, right: 24, bottom: 48, left: 4 }}>
+          <LineChart data={data} margin={{ top: 24, right: 24, bottom: 46, left: 4 }}>
             <CartesianGrid stroke={EXECUTIVE_CHART.grid} strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="display" interval={0} angle={-28} textAnchor="end" height={58} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
+            <XAxis dataKey="display" interval={0} angle={-28} textAnchor="end" height={56} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
             <YAxis domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.18))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} />} />
+            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} isQuestion={isQuestion} />} />
             <Line
               isAnimationActive={false}
               type="monotone"
               dataKey="value"
               name={metricLabel(widget.metric)}
-              stroke={EXECUTIVE_CHART.primary}
+              stroke={theme.primary}
               strokeWidth={2.6}
-              dot={{ r: 4.5, fill: EXECUTIVE_CHART.primary, strokeWidth: 2, stroke: "#ffffff", cursor: "pointer" }}
+              dot={{ r: 4.5, fill: theme.primary, strokeWidth: 2, stroke: "#ffffff", cursor: onSelectCategory ? "pointer" : "default" }}
               activeDot={{ r: 6.5, onClick: (_event, payload) => handleItemClick(payload) }}
             >
-              <LabelList dataKey="formattedValue" position="top" offset={10} fill={CHART_LABEL_COLOR} fontSize={10} />
+              {showLabels && <LabelList dataKey="formattedValue" position="top" offset={10} fill={CHART_LABEL_COLOR} fontSize={10} />}
             </Line>
           </LineChart>
         </ResponsiveContainer>
@@ -253,33 +269,33 @@ function DynamicChartRenderer({
   }
 
   if (widget.chartType === "area") {
-    const gradientId = `biAreaGrad-${widget.id}`;
+    const gradientId = `biAreaGrad-${widget.id}-${theme.id}`;
     return (
       <div style={{ height }} className="min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 24, right: 24, bottom: 48, left: 4 }}>
+          <AreaChart data={data} margin={{ top: 24, right: 24, bottom: 46, left: 4 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor={EXECUTIVE_CHART.primary} stopOpacity={0.34} />
-                <stop offset="95%" stopColor={EXECUTIVE_CHART.primary} stopOpacity={0.02} />
+                <stop offset="5%" stopColor={theme.primary} stopOpacity={0.35} />
+                <stop offset="95%" stopColor={theme.primary} stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke={EXECUTIVE_CHART.grid} strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="display" interval={0} angle={-28} textAnchor="end" height={58} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
+            <XAxis dataKey="display" interval={0} angle={-28} textAnchor="end" height={56} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
             <YAxis domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.18))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
-            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} />} />
+            <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} isQuestion={isQuestion} />} />
             <Area
               isAnimationActive={false}
               type="monotone"
               dataKey="value"
               name={metricLabel(widget.metric)}
-              stroke={EXECUTIVE_CHART.primary}
+              stroke={theme.primary}
               strokeWidth={2.4}
               fill={`url(#${gradientId})`}
-              dot={{ r: 4, fill: EXECUTIVE_CHART.primary, strokeWidth: 1.5, stroke: "#ffffff", cursor: "pointer" }}
+              dot={{ r: 4, fill: theme.primary, strokeWidth: 1.5, stroke: "#ffffff", cursor: onSelectCategory ? "pointer" : "default" }}
               activeDot={{ r: 6, onClick: (_event, payload) => handleItemClick(payload) }}
             >
-              <LabelList dataKey="formattedValue" position="top" offset={10} fill={CHART_LABEL_COLOR} fontSize={10} />
+              {showLabels && <LabelList dataKey="formattedValue" position="top" offset={10} fill={CHART_LABEL_COLOR} fontSize={10} />}
             </Area>
           </AreaChart>
         </ResponsiveContainer>
@@ -287,27 +303,30 @@ function DynamicChartRenderer({
     );
   }
 
-  if (widget.chartType === "bar_stacked") {
+  if (widget.chartType === "bar_stacked" && !isQuestion) {
     return (
       <div style={{ height }} className="min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 16, right: expanded ? 48 : 40, bottom: 8, left: 10 }}>
+          <BarChart data={data} layout="vertical" margin={{ top: 14, right: expanded ? 48 : 40, bottom: 8, left: 10 }}>
             <CartesianGrid stroke={EXECUTIVE_CHART.grid} strokeDasharray="3 3" horizontal={false} vertical />
             <XAxis type="number" domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.2))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
             <YAxis type="category" dataKey="display" interval={0} width={expanded ? 195 : 138} tick={{ fill: CHART_LABEL_COLOR, fontSize: expanded ? 11.5 : 10 }} axisLine={false} tickLine={false} />
             <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} />} />
-            <Legend wrapperStyle={{ fontSize: expanded ? 12 : 10.5 }} />
-            <Bar isAnimationActive={false} stackId="status" dataKey="finalizada" name="Finalizada" fill={EXECUTIVE_CHART.secondary} maxBarSize={expanded ? 30 : 24} onClick={handleItemClick} style={{ cursor: "pointer" }}>
+            <Legend
+              formatter={(value) => <span style={{ color: "var(--app-text)" }}>{String(value)}</span>}
+              wrapperStyle={{ fontSize: expanded ? 12 : 10.5 }}
+            />
+            <Bar isAnimationActive={false} stackId="status" dataKey="finalizada" name="Finalizada" fill={theme.secondary} maxBarSize={expanded ? 30 : 24} onClick={handleItemClick} style={{ cursor: onSelectCategory ? "pointer" : "default" }}>
               {data.map((item, idx) => (
-                <Cell key={`fin-${item.label}-${idx}`} fill={EXECUTIVE_CHART.secondary} fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 1} />
+                <Cell key={`fin-${item.label}-${idx}`} fill={theme.secondary} fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 1} />
               ))}
-              <LabelList dataKey="totalIfFinalizedOnly" position="right" fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 10} fontWeight={600} />
+              {showLabels && <LabelList dataKey="totalIfFinalizedOnly" position="right" fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 10} fontWeight={600} />}
             </Bar>
-            <Bar isAnimationActive={false} stackId="status" dataKey="en_proceso" name="En proceso" fill={EXECUTIVE_CHART.warning} radius={[0, 5, 5, 0]} maxBarSize={expanded ? 30 : 24} onClick={handleItemClick} style={{ cursor: "pointer" }}>
+            <Bar isAnimationActive={false} stackId="status" dataKey="en_proceso" name="En proceso" fill={theme.warning} radius={[0, 5, 5, 0]} maxBarSize={expanded ? 30 : 24} onClick={handleItemClick} style={{ cursor: onSelectCategory ? "pointer" : "default" }}>
               {data.map((item, idx) => (
-                <Cell key={`enp-${item.label}-${idx}`} fill={EXECUTIVE_CHART.warning} fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 1} />
+                <Cell key={`enp-${item.label}-${idx}`} fill={theme.warning} fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 1} />
               ))}
-              <LabelList dataKey="totalIfHasDraft" position="right" fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 10} fontWeight={600} />
+              {showLabels && <LabelList dataKey="totalIfHasDraft" position="right" fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 10} fontWeight={600} />}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -321,39 +340,39 @@ function DynamicChartRenderer({
         <BarChart
           data={data}
           layout={horizontal ? "vertical" : "horizontal"}
-          margin={{ top: 24, right: horizontal ? (expanded ? 64 : 52) : 16, bottom: horizontal ? 8 : 66, left: horizontal ? 10 : 4 }}
+          margin={{ top: 24, right: horizontal ? (expanded ? 74 : 58) : 16, bottom: horizontal ? 8 : 64, left: horizontal ? 10 : 4 }}
         >
           <CartesianGrid stroke={EXECUTIVE_CHART.grid} strokeDasharray="3 3" horizontal={!horizontal} vertical={horizontal} />
           {horizontal ? (
             <>
-              <XAxis type="number" domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.22))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
+              <XAxis type="number" domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.24))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
               <YAxis type="category" dataKey="display" interval={0} width={expanded ? 195 : 138} tick={{ fill: CHART_LABEL_COLOR, fontSize: expanded ? 11.5 : 10 }} axisLine={false} tickLine={false} />
             </>
           ) : (
             <>
-              <XAxis dataKey="display" interval={0} angle={-32} textAnchor="end" height={70} tick={{ fill: CHART_TICK_COLOR, fontSize: expanded ? 11 : 9.5 }} axisLine={false} tickLine={false} />
-              <YAxis domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.2))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
+              <XAxis dataKey="display" interval={0} angle={-30} textAnchor="end" height={68} tick={{ fill: CHART_TICK_COLOR, fontSize: expanded ? 11 : 9.5 }} axisLine={false} tickLine={false} />
+              <YAxis domain={[0, (max: number) => Math.max(1, Math.ceil(max * 1.22))]} tick={{ fill: CHART_TICK_COLOR, fontSize: 10 }} axisLine={false} tickLine={false} />
             </>
           )}
-          <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} />} />
+          <Tooltip content={<BiChartTooltip metric={widget.metric} chartType={widget.chartType} isQuestion={isQuestion} />} />
           <Bar
             isAnimationActive={false}
             dataKey="value"
-            name={metricLabel(widget.metric)}
-            fill={EXECUTIVE_CHART.primary}
+            name={isQuestion ? "Respuestas" : metricLabel(widget.metric)}
+            fill={theme.primary}
             radius={horizontal ? [0, 5, 5, 0] : [5, 5, 0, 0]}
-            maxBarSize={expanded ? 32 : 26}
+            maxBarSize={expanded ? 32 : 25}
             onClick={handleItemClick}
-            style={{ cursor: "pointer" }}
+            style={{ cursor: onSelectCategory ? "pointer" : "default" }}
           >
             {data.map((item, idx) => (
               <Cell
                 key={`${item.label}-${idx}`}
-                fill={activeValue === item.label ? EXECUTIVE_CHART.secondary : COLORS[idx % COLORS.length]}
+                fill={activeValue === item.label ? theme.secondary : theme.colors[idx % theme.colors.length]}
                 fillOpacity={activeValue && activeValue !== item.label ? 0.3 : 0.92}
               />
             ))}
-            <LabelList dataKey="formattedValue" position={horizontal ? "right" : "top"} fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 9.5} />
+            {showLabels && <LabelList dataKey="formattedValue" position={horizontal ? "right" : "top"} fill={CHART_LABEL_COLOR} fontSize={expanded ? 11 : 9.5} />}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -361,27 +380,59 @@ function DynamicChartRenderer({
   );
 }
 
-function BiWidgetCard({
+function BiCanvasCard({
   widget,
   rows,
+  questions,
+  theme,
+  selected,
+  presentationMode,
   crossFilter,
+  onSelectWidget,
   onToggleCrossFilter,
-  onUpdateWidget,
   onRemoveWidget,
   canRemove,
 }: {
   widget: BiWidgetConfig;
   rows: MonitorDetailRow[];
+  questions: QuestionDistribution[];
+  theme: BiThemePalette;
+  selected: boolean;
+  presentationMode: boolean;
   crossFilter: BiCrossFilter | null;
+  onSelectWidget: () => void;
   onToggleCrossFilter: (dimension: BiDimensionKey, value: string) => void;
-  onUpdateWidget: (id: string, patch: Partial<BiWidgetConfig>) => void;
   onRemoveWidget: (id: string) => void;
   canRemove: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [autoExport, setAutoExport] = useState(false);
 
+  const isQuestion = widget.kind === "question";
+  const matchedQuestion = useMemo(() => {
+    if (!isQuestion) return undefined;
+    return questions.find((q) => `${q.question_id}::${q.axis}` === widget.questionKey) ?? questions[0];
+  }, [isQuestion, questions, widget.questionKey]);
+
   const series = useMemo<DisplayBiItem[]>(() => {
+    if (isQuestion) {
+      if (!matchedQuestion) return [];
+      return matchedQuestion.distribution.map((item) => ({
+        label: item.label,
+        value: item.value,
+        total: item.value,
+        finalizada: item.value,
+        en_proceso: 0,
+        completionRate: 100,
+        institutions: 0,
+        monitors: 0,
+        percentage: item.percentage,
+        display: truncateLabel(item.label, 28),
+        formattedValue: `${numberFmt.format(item.value)} (${pctFmt.format(item.percentage)}%)`,
+        totalIfFinalizedOnly: "",
+        totalIfHasDraft: "",
+      }));
+    }
     const raw = aggregateSeries(rows, widget.dimension, widget.metric, widget.sortBy, widget.topN);
     return raw.map((item) => ({
       ...item,
@@ -390,9 +441,9 @@ function BiWidgetCard({
       totalIfFinalizedOnly: item.en_proceso === 0 && item.total > 0 ? numberFmt.format(item.total) : "",
       totalIfHasDraft: item.en_proceso > 0 ? numberFmt.format(item.total) : "",
     }));
-  }, [rows, widget.dimension, widget.metric, widget.sortBy, widget.topN]);
+  }, [isQuestion, matchedQuestion, rows, widget.dimension, widget.metric, widget.sortBy, widget.topN]);
 
-  const activeValue = crossFilter && crossFilter.dimension === widget.dimension ? crossFilter.value : null;
+  const activeValue = !isQuestion && crossFilter && crossFilter.dimension === widget.dimension ? crossFilter.value : null;
 
   const detailsGrid = (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -410,25 +461,41 @@ function BiWidgetCard({
 
   return (
     <>
-      <article className={`bi-widget-card rounded-2xl border p-4 sm:p-5 ${widget.span === "full" ? "xl:col-span-2" : ""}`}>
+      <article
+        className={`bi-widget-card bi-canvas-card group rounded-2xl border p-4 sm:p-5 ${widget.span === "full" ? "xl:col-span-2" : ""} ${selected && !presentationMode ? "is-selected" : ""}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-medium bi-muted">
-            {dimensionShortLabel(widget.dimension)} · {metricLabel(widget.metric)} · {series.length} categorías
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5 print:hidden">
-            <button
-              type="button"
-              onClick={() => onUpdateWidget(widget.id, { span: widget.span === "full" ? "half" : "full" })}
-              className="bi-chip-btn rounded-lg border px-2 py-1 text-[10px] font-semibold"
-              title="Alternar ancho de tarjeta"
-            >
-              {widget.span === "full" ? "½ Ancho" : "Expandir"}
-            </button>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium bi-muted">
+            {isQuestion ? (
+              <span className="bi-field-badge is-question rounded px-1.5 py-0.5 text-[10px] font-bold">Variable</span>
+            ) : (
+              <span>{dimensionShortLabel(widget.dimension)}</span>
+            )}
+            <span>·</span>
+            <span>{isQuestion ? `${matchedQuestion?.total ?? 0} resp.` : metricLabel(widget.metric)}</span>
+            {selected && !presentationMode && (
+              <span className="bi-selected-pill rounded-md px-1.5 py-0.5 text-[10px] font-bold print:hidden">
+                Editando
+              </span>
+            )}
+          </div>
+
+          <div className="bi-card-actions flex shrink-0 items-center gap-1 print:hidden">
+            {!presentationMode && (
+              <button
+                type="button"
+                onClick={onSelectWidget}
+                className="bi-chip-btn rounded-lg border px-2 py-1 text-[10px] font-semibold"
+                title="Configurar gráfico en el panel derecho"
+              >
+                Editar
+              </button>
+            )}
             <ReportVisualActions
               onView={() => setExpanded(true)}
               onImage={() => { setAutoExport(true); setExpanded(true); }}
             />
-            {canRemove && (
+            {!presentationMode && canRemove && (
               <button
                 type="button"
                 onClick={() => onRemoveWidget(widget.id)}
@@ -441,80 +508,25 @@ function BiWidgetCard({
             )}
           </div>
         </div>
-        <h3 className="mt-1.5 text-sm font-bold leading-snug tracking-tight sm:text-[15px]">
-          {widget.title}
-        </h3>
 
-        <div className="bi-widget-controls mt-3 flex flex-wrap items-center gap-1.5 print:hidden">
-          <select
-            aria-label={`Dimensión de ${widget.title}`}
-            value={widget.dimension}
-            onChange={(event) => {
-              const nextDim = event.target.value as BiDimensionKey;
-              onUpdateWidget(widget.id, {
-                dimension: nextDim,
-                title: `${metricLabel(widget.metric)} por ${dimensionShortLabel(nextDim)}`,
-              });
-            }}
-            className="bi-mini-select rounded-lg border px-2 py-1 text-[11px] font-medium"
-          >
-            {BI_DIMENSIONS.map((dim) => (
-              <option key={dim.key} value={dim.key}>{dim.shortLabel}</option>
-            ))}
-          </select>
+        <button
+          type="button"
+          onClick={onSelectWidget}
+          disabled={presentationMode}
+          className="mt-1.5 block w-full text-left focus:outline-none disabled:cursor-default"
+        >
+          <h3 className="text-sm font-bold leading-snug tracking-tight sm:text-[15px]">
+            {widget.title}
+          </h3>
+        </button>
 
-          <select
-            aria-label={`Métrica de ${widget.title}`}
-            value={widget.metric}
-            onChange={(event) => {
-              const nextMetric = event.target.value as BiMetricKey;
-              onUpdateWidget(widget.id, {
-                metric: nextMetric,
-                title: `${metricLabel(nextMetric)} por ${dimensionShortLabel(widget.dimension)}`,
-              });
-            }}
-            className="bi-mini-select rounded-lg border px-2 py-1 text-[11px] font-medium"
-          >
-            {BI_METRICS.map((m) => (
-              <option key={m.key} value={m.key}>{m.shortLabel}</option>
-            ))}
-          </select>
-
-          <div className="bi-chart-switcher inline-flex rounded-lg border p-0.5" role="group" aria-label="Tipo de gráfico">
-            {BI_CHART_TYPES.map((ct) => (
-              <button
-                key={ct.key}
-                type="button"
-                aria-pressed={widget.chartType === ct.key}
-                onClick={() => onUpdateWidget(widget.id, { chartType: ct.key })}
-                className={`bi-chart-switch-btn rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${widget.chartType === ct.key ? "is-active" : ""}`}
-                title={ct.label}
-              >
-                {ct.shortLabel}
-              </button>
-            ))}
-          </div>
-
-          <select
-            aria-label={`Límite de ${widget.title}`}
-            value={widget.topN}
-            onChange={(event) => onUpdateWidget(widget.id, { topN: event.target.value as BiTopN })}
-            className="bi-mini-select ml-auto rounded-lg border px-2 py-1 text-[11px]"
-          >
-            <option value="all">Todos</option>
-            <option value="5">Top 5</option>
-            <option value="10">Top 10</option>
-            <option value="15">Top 15</option>
-            <option value="20">Top 20</option>
-          </select>
-        </div>
-
-        <div data-export-expand="true" className="mt-3 max-h-[30rem] min-w-0 overflow-y-auto overflow-x-hidden">
+        <div data-export-expand="true" className="mt-3 max-h-[29rem] min-w-0 overflow-y-auto overflow-x-hidden">
           <DynamicChartRenderer
             data={series}
             widget={widget}
+            theme={theme}
             activeValue={activeValue}
-            onSelectCategory={(label) => onToggleCrossFilter(widget.dimension, label)}
+            onSelectCategory={isQuestion ? undefined : (label) => onToggleCrossFilter(widget.dimension, label)}
           />
         </div>
       </article>
@@ -531,9 +543,10 @@ function BiWidgetCard({
           <DynamicChartRenderer
             data={series}
             widget={widget}
+            theme={theme}
             expanded
             activeValue={activeValue}
-            onSelectCategory={(label) => onToggleCrossFilter(widget.dimension, label)}
+            onSelectCategory={isQuestion ? undefined : (label) => onToggleCrossFilter(widget.dimension, label)}
           />
         </ReportVisualModal>
       )}
@@ -543,93 +556,37 @@ function BiWidgetCard({
 
 export function BiStudioView({
   rows,
+  questions,
+  theme,
   visibleKpis,
-  onChangeVisibleKpis,
+  showNarrative,
   widgets,
-  onChangeWidgets,
-  pivotConfig,
-  onChangePivotConfig,
+  selectedWidgetId,
+  presentationMode,
   crossFilter,
-  onChangeCrossFilter,
+  onSelectWidget,
+  onToggleCrossFilter,
+  onRemoveWidget,
+  onOpenKpiConfig,
+  onOpenPivotSheet,
 }: {
   rows: MonitorDetailRow[];
+  questions: QuestionDistribution[];
+  theme: BiThemePalette;
   visibleKpis: BiKpiKey[];
-  onChangeVisibleKpis: (next: BiKpiKey[]) => void;
+  showNarrative: boolean;
   widgets: BiWidgetConfig[];
-  onChangeWidgets: (next: BiWidgetConfig[]) => void;
-  pivotConfig: BiPivotConfig;
-  onChangePivotConfig: (next: BiPivotConfig) => void;
+  selectedWidgetId: string | null;
+  presentationMode: boolean;
   crossFilter: BiCrossFilter | null;
-  onChangeCrossFilter: (next: BiCrossFilter | null) => void;
+  onSelectWidget: (id: string) => void;
+  onToggleCrossFilter: (dimension: BiDimensionKey, value: string) => void;
+  onRemoveWidget: (id: string) => void;
+  onOpenKpiConfig: () => void;
+  onOpenPivotSheet: () => void;
 }) {
-  const [showKpiEditor, setShowKpiEditor] = useState(false);
-  const [showAddWidget, setShowAddWidget] = useState(false);
-  const [pivotSearch, setPivotSearch] = useState("");
-  const [pivotExpanded, setPivotExpanded] = useState(false);
-  const [pivotAutoExport, setPivotAutoExport] = useState(false);
-
-  const [draftDim, setDraftDim] = useState<BiDimensionKey>("monitoreo_name");
-  const [draftMetric, setDraftMetric] = useState<BiMetricKey>("total");
-  const [draftType, setDraftType] = useState<BiChartType>("bar_horizontal");
-  const [draftSort, setDraftSort] = useState<BiSortBy>("desc");
-  const [draftTopN, setDraftTopN] = useState<BiTopN>("10");
-  const [draftTitle, setDraftTitle] = useState("");
-
-  const effectiveRows = useMemo(() => applyCrossFilter(rows, crossFilter), [rows, crossFilter]);
-  const kpis = useMemo(() => computeBiKpis(effectiveRows), [effectiveRows]);
-  const pivot = useMemo(
-    () => buildPivotTable(effectiveRows, pivotConfig.rowDimension, pivotConfig.colDimension, pivotConfig.metric),
-    [effectiveRows, pivotConfig.rowDimension, pivotConfig.colDimension, pivotConfig.metric],
-  );
-
-  const filteredPivotRows = useMemo(() => {
-    const q = pivotSearch.trim().toLocaleLowerCase("es");
-    if (!q) return pivot.rowLabels;
-    return pivot.rowLabels.filter((label) => label.toLocaleLowerCase("es").includes(q));
-  }, [pivot.rowLabels, pivotSearch]);
-
-  const toggleCrossFilter = (dimension: BiDimensionKey, value: string) => {
-    if (crossFilter && crossFilter.dimension === dimension && crossFilter.value === value) {
-      onChangeCrossFilter(null);
-    } else {
-      onChangeCrossFilter({ dimension, value });
-    }
-  };
-
-  const toggleKpi = (key: BiKpiKey) => {
-    if (visibleKpis.includes(key)) {
-      if (visibleKpis.length <= 1) return;
-      onChangeVisibleKpis(visibleKpis.filter((item) => item !== key));
-    } else {
-      onChangeVisibleKpis([...visibleKpis, key]);
-    }
-  };
-
-  const addWidget = () => {
-    const title = draftTitle.trim() || `${metricLabel(draftMetric)} por ${dimensionShortLabel(draftDim)}`;
-    const nextWidget: BiWidgetConfig = {
-      id: `w-${Date.now()}`,
-      title,
-      dimension: draftDim,
-      metric: draftMetric,
-      chartType: draftType,
-      sortBy: draftSort,
-      topN: draftTopN,
-      span: draftType === "line" || draftType === "area" ? "full" : "half",
-    };
-    onChangeWidgets([...widgets, nextWidget]);
-    setDraftTitle("");
-    setShowAddWidget(false);
-  };
-
-  const updateWidget = (id: string, patch: Partial<BiWidgetConfig>) => {
-    onChangeWidgets(widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)));
-  };
-
-  const removeWidget = (id: string) => {
-    if (widgets.length <= 1) return;
-    onChangeWidgets(widgets.filter((w) => w.id !== id));
-  };
+  const kpis = useMemo(() => computeBiKpis(rows), [rows]);
+  const narrative = useMemo(() => generateSmartNarrative(rows, crossFilter), [rows, crossFilter]);
 
   const kpiCardsData: Record<BiKpiKey, { value: string; detail: string; tone: "default" | "emerald" | "amber" | "blue"; progress?: number }> = {
     total_runs: { value: numberFmt.format(kpis.total_runs), detail: "Fichas reales en el corte activo", tone: "blue" },
@@ -645,8 +602,135 @@ export function BiStudioView({
     avg_per_monitor: { value: pctFmt.format(kpis.avg_per_monitor), detail: "Fichas promedio por especialista", tone: "default" },
   };
 
+  return (
+    <div className="space-y-4">
+      {/* Smart Narrative — Resumen ejecutivo inteligente */}
+      {showNarrative && (
+        <section aria-label="Resumen ejecutivo inteligente" className="bi-narrative-card rounded-2xl border p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="bi-narrative-badge rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.12em]">
+                Resumen inteligente
+              </span>
+              <span className="text-[11px] bi-muted">Hallazgos calculados en vivo sobre el corte activo</span>
+            </div>
+            {!presentationMode && (
+              <button
+                type="button"
+                onClick={onOpenPivotSheet}
+                className="text-[11px] font-bold bi-accent-text hover:underline print:hidden"
+              >
+                Abrir Tabla dinámica →
+              </button>
+            )}
+          </div>
+          <p className="mt-2 text-sm font-bold leading-snug">{narrative.headline}</p>
+          <ul className="mt-2 grid gap-1.5 sm:grid-cols-3">
+            {narrative.bullets.map((bullet, idx) => (
+              <li key={idx} className="bi-narrative-bullet rounded-xl border px-3 py-2 text-xs leading-5">
+                {bullet}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Tira de KPIs */}
+      <section aria-labelledby="bi-kpis-heading" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="bi-kpis-heading" className="text-[11px] font-extrabold uppercase tracking-[0.12em] bi-accent-text">
+            Indicadores institucionales
+          </h2>
+          {!presentationMode && (
+            <button
+              type="button"
+              onClick={onOpenKpiConfig}
+              className="text-[11px] font-semibold bi-muted hover:underline print:hidden"
+            >
+              Configurar KPIs ({visibleKpis.length}/{BI_KPI_DEFINITIONS.length})
+            </button>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
+          {visibleKpis.map((key) => {
+            const def = BI_KPI_DEFINITIONS.find((item) => item.key === key);
+            const info = kpiCardsData[key];
+            if (!def) return null;
+            return (
+              <div key={key} className={`bi-kpi-card is-tone-${info.tone} rounded-2xl border p-4`}>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] bi-muted">{def.label}</div>
+                <div className="mt-1.5 text-2xl font-extrabold tracking-tight tabular-nums">{info.value}</div>
+                <div className="mt-1 text-[11px] leading-4 bi-muted">{info.detail}</div>
+                {typeof info.progress === "number" && (
+                  <div className="bi-kpi-bar mt-2.5 h-1.5 w-full overflow-hidden rounded-full">
+                    <div
+                      className="bi-kpi-bar-fill h-full rounded-full transition-all"
+                      style={{ width: `${Math.min(100, Math.max(0, info.progress))}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Lienzo de visualizaciones interactivas */}
+      <section aria-label="Lienzo de visualizaciones interactivas" className="grid gap-4 xl:grid-cols-2">
+        {widgets.map((widget) => (
+          <BiCanvasCard
+            key={widget.id}
+            widget={widget}
+            rows={rows}
+            questions={questions}
+            theme={theme}
+            selected={selectedWidgetId === widget.id}
+            presentationMode={presentationMode}
+            crossFilter={crossFilter}
+            onSelectWidget={() => onSelectWidget(widget.id)}
+            onToggleCrossFilter={onToggleCrossFilter}
+            onRemoveWidget={onRemoveWidget}
+            canRemove={widgets.length > 1}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+export function BiPivotSheetView({
+  rows,
+  pivotConfig,
+  onChangePivotConfig,
+  crossFilter,
+  onToggleCrossFilter,
+  presentationMode,
+}: {
+  rows: MonitorDetailRow[];
+  pivotConfig: BiPivotConfig;
+  onChangePivotConfig: (next: BiPivotConfig) => void;
+  crossFilter: BiCrossFilter | null;
+  onToggleCrossFilter: (dimension: BiDimensionKey, value: string) => void;
+  presentationMode: boolean;
+}) {
+  const [pivotSearch, setPivotSearch] = useState("");
+  const [pivotExpanded, setPivotExpanded] = useState(false);
+  const [pivotAutoExport, setPivotAutoExport] = useState(false);
+
+  const pivot = useMemo(
+    () => buildPivotTable(rows, pivotConfig.rowDimension, pivotConfig.colDimension, pivotConfig.metric),
+    [rows, pivotConfig.rowDimension, pivotConfig.colDimension, pivotConfig.metric],
+  );
+
+  const filteredPivotRows = useMemo(() => {
+    const q = pivotSearch.trim().toLocaleLowerCase("es");
+    if (!q) return pivot.rowLabels;
+    return pivot.rowLabels.filter((label) => label.toLocaleLowerCase("es").includes(q));
+  }, [pivot.rowLabels, pivotSearch]);
+
   const renderPivotTableBody = (large: boolean) => (
-    <div className={`bi-table-wrap overflow-auto rounded-xl border ${large ? "max-h-none" : "max-h-[28rem]"}`}>
+    <div className={`bi-table-wrap overflow-auto rounded-xl border ${large ? "max-h-none" : "max-h-[34rem]"}`}>
       <table className="bi-pivot-table w-full min-w-[560px] border-collapse text-left text-xs">
         <thead>
           <tr>
@@ -674,7 +758,7 @@ export function BiStudioView({
                 <td className="bi-pivot-td is-sticky-col px-3 py-2 font-medium">
                   <button
                     type="button"
-                    onClick={() => toggleCrossFilter(pivot.rowDimension, rowLabel)}
+                    onClick={() => onToggleCrossFilter(pivot.rowDimension, rowLabel)}
                     className="bi-pivot-row-btn max-w-[18rem] truncate text-left hover:underline"
                     title={`${rowLabel} — clic para aplicar filtro cruzado`}
                   >
@@ -755,201 +839,11 @@ export function BiStudioView({
   );
 
   return (
-    <div className="space-y-5">
-      {/* Barra de estado de filtro cruzado interactivo */}
-      <div className={`bi-crossfilter-bar flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${crossFilter ? "is-active" : ""}`}>
-        <div className="flex flex-wrap items-center gap-2">
-          <DashboardIcon name="filter" className="h-3.5 w-3.5 shrink-0 bi-accent-text" />
-          {crossFilter ? (
-            <>
-              <span className="font-semibold">Filtro cruzado activo:</span>
-              <span className="bi-crossfilter-pill inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 font-bold">
-                {dimensionShortLabel(crossFilter.dimension)} = {crossFilter.value}
-              </span>
-              <span className="bi-muted tabular-nums">
-                ({numberFmt.format(effectiveRows.length)} de {numberFmt.format(rows.length)} fichas)
-              </span>
-            </>
-          ) : (
-            <span className="bi-muted">
-              Interactividad activa: haz clic en cualquier barra, sector o fila de la tabla dinámica para cruzar el tablero en tiempo real.
-            </span>
-          )}
-        </div>
-        {crossFilter && (
-          <button
-            type="button"
-            onClick={() => onChangeCrossFilter(null)}
-            className="bi-chip-btn rounded-lg border px-2.5 py-1 text-[11px] font-semibold print:hidden"
-          >
-            Quitar filtro cruzado
-          </button>
-        )}
-      </div>
-
-      {/* Sección 1: Indicadores configurables */}
-      <section aria-labelledby="bi-kpis-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="bi-kpis-heading" className="text-xs font-bold uppercase tracking-[0.12em] bi-accent-text">
-              Indicadores clave seleccionados
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowKpiEditor((open) => !open)}
-            className="bi-chip-btn rounded-lg border px-2.5 py-1 text-[11px] font-semibold print:hidden"
-          >
-            {showKpiEditor ? "Listo" : `Personalizar indicadores (${visibleKpis.length}/${BI_KPI_DEFINITIONS.length})`}
-          </button>
-        </div>
-
-        {showKpiEditor && (
-          <div className="bi-drawer-box rounded-xl border p-3.5 print:hidden">
-            <div className="text-xs font-semibold">Activa o desactiva las tarjetas de indicadores del reporte:</div>
-            <div className="mt-2.5 flex flex-wrap gap-2">
-              {BI_KPI_DEFINITIONS.map((def) => {
-                const active = visibleKpis.includes(def.key);
-                return (
-                  <button
-                    key={def.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleKpi(def.key)}
-                    className={`bi-toggle-pill rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${active ? "is-active" : ""}`}
-                  >
-                    {active ? "✓ " : "+ "}{def.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-6">
-          {visibleKpis.map((key) => {
-            const def = BI_KPI_DEFINITIONS.find((item) => item.key === key);
-            const info = kpiCardsData[key];
-            if (!def) return null;
-            return (
-              <div key={key} className={`bi-kpi-card is-tone-${info.tone} rounded-2xl border p-4`}>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.06em] bi-muted">{def.label}</div>
-                <div className="mt-2 text-2xl font-extrabold tracking-tight tabular-nums">{info.value}</div>
-                <div className="mt-1 text-[11px] leading-4 bi-muted">{info.detail}</div>
-                {typeof info.progress === "number" && (
-                  <div className="bi-kpi-bar mt-2.5 h-1.5 w-full overflow-hidden rounded-full">
-                    <div
-                      className="bi-kpi-bar-fill h-full rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.max(0, info.progress))}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Sección 2: Lienzo dinámico de gráficos */}
-      <section aria-labelledby="bi-canvas-heading" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="bi-canvas-heading" className="text-xs font-bold uppercase tracking-[0.12em] bi-accent-text">
-              Lienzo de visualizaciones interactivas ({widgets.length})
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAddWidget((open) => !open)}
-            className="bi-primary-pill rounded-lg px-3 py-1.5 text-xs font-bold transition print:hidden"
-          >
-            {showAddWidget ? "Cancelar" : "+ Agregar gráfico al lienzo"}
-          </button>
-        </div>
-
-        {showAddWidget && (
-          <div className="bi-drawer-box rounded-2xl border p-4 print:hidden">
-            <div className="text-xs font-bold uppercase tracking-[0.09em] bi-accent-text">Nueva visualización personalizada</div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <label className="text-[11px] font-semibold bi-muted">
-                Título del gráfico (opcional)
-                <input
-                  type="text"
-                  value={draftTitle}
-                  onChange={(event) => setDraftTitle(event.target.value)}
-                  placeholder={`${metricLabel(draftMetric)} por ${dimensionShortLabel(draftDim)}`}
-                  className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs"
-                />
-              </label>
-              <label className="text-[11px] font-semibold bi-muted">
-                Dimensión / Agrupación
-                <select value={draftDim} onChange={(e) => setDraftDim(e.target.value as BiDimensionKey)} className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs">
-                  {BI_DIMENSIONS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-                </select>
-              </label>
-              <label className="text-[11px] font-semibold bi-muted">
-                Indicador / Métrica
-                <select value={draftMetric} onChange={(e) => setDraftMetric(e.target.value as BiMetricKey)} className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs">
-                  {BI_METRICS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-                </select>
-              </label>
-              <label className="text-[11px] font-semibold bi-muted">
-                Tipo de gráfico
-                <select value={draftType} onChange={(e) => setDraftType(e.target.value as BiChartType)} className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs">
-                  {BI_CHART_TYPES.map((ct) => <option key={ct.key} value={ct.key}>{ct.label}</option>)}
-                </select>
-              </label>
-              <label className="text-[11px] font-semibold bi-muted">
-                Ordenamiento
-                <select value={draftSort} onChange={(e) => setDraftSort(e.target.value as BiSortBy)} className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs">
-                  <option value="desc">Mayor a menor</option>
-                  <option value="asc">Menor a mayor</option>
-                  <option value="label">Alfabético / Cronológico</option>
-                </select>
-              </label>
-              <label className="text-[11px] font-semibold bi-muted">
-                Límite de categorías
-                <select value={draftTopN} onChange={(e) => setDraftTopN(e.target.value as BiTopN)} className="bi-field-input mt-1.5 h-9 w-full rounded-lg border px-2.5 text-xs">
-                  <option value="all">Todas</option>
-                  <option value="5">Top 5</option>
-                  <option value="10">Top 10</option>
-                  <option value="15">Top 15</option>
-                  <option value="20">Top 20</option>
-                </select>
-              </label>
-            </div>
-            <div className="mt-3 flex justify-end gap-2">
-              <button type="button" onClick={() => setShowAddWidget(false)} className="bi-chip-btn rounded-lg border px-3 py-1.5 text-xs font-semibold">
-                Cancelar
-              </button>
-              <button type="button" onClick={addWidget} className="bi-primary-pill rounded-lg px-4 py-1.5 text-xs font-bold">
-                Añadir al reporte
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-4 xl:grid-cols-2">
-          {widgets.map((widget) => (
-            <BiWidgetCard
-              key={widget.id}
-              widget={widget}
-              rows={effectiveRows}
-              crossFilter={crossFilter}
-              onToggleCrossFilter={toggleCrossFilter}
-              onUpdateWidget={updateWidget}
-              onRemoveWidget={removeWidget}
-              canRemove={widgets.length > 1}
-            />
-          ))}
-        </div>
-      </section>
-
-      {/* Sección 3: Tabla dinámica multidimensional (Pivot Table) */}
+    <>
       <section aria-labelledby="bi-pivot-heading" className="bi-widget-card rounded-2xl border p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-[0.12em] bi-accent-text">Matriz multidimensional</div>
+            <div className="text-[11px] font-extrabold uppercase tracking-[0.12em] bi-accent-text">Matriz multidimensional</div>
             <h2 id="bi-pivot-heading" className="mt-0.5 text-base font-bold tracking-tight">
               Tabla dinámica configurable
             </h2>
@@ -965,84 +859,101 @@ export function BiStudioView({
           />
         </div>
 
-        <div className="bi-pivot-wells mt-4 grid gap-2.5 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] print:hidden">
-          <label className="text-[11px] font-semibold bi-muted">
-            Dimensión en Filas
-            <select
-              value={pivotConfig.rowDimension}
-              onChange={(e) => onChangePivotConfig({ ...pivotConfig, rowDimension: e.target.value as BiDimensionKey })}
-              className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
-            >
-              {BI_DIMENSIONS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
-            </select>
-          </label>
+        {!presentationMode && (
+          <>
+            <div className="bi-pivot-wells mt-4 grid gap-2.5 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto] print:hidden">
+              <label className="text-[11px] font-semibold bi-muted">
+                Dimensión en Filas
+                <select
+                  value={pivotConfig.rowDimension}
+                  onChange={(e) => onChangePivotConfig({ ...pivotConfig, rowDimension: e.target.value as BiDimensionKey })}
+                  className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
+                >
+                  {BI_DIMENSIONS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+                </select>
+              </label>
 
-          <label className="text-[11px] font-semibold bi-muted">
-            Dimensión en Columnas
-            <select
-              value={pivotConfig.colDimension}
-              onChange={(e) => onChangePivotConfig({ ...pivotConfig, colDimension: e.target.value as BiDimensionKey | "none" })}
-              className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
-            >
-              <option value="none">Sin columnas (resumen simple)</option>
-              {BI_DIMENSIONS.filter((d) => d.key !== pivotConfig.rowDimension).map((d) => (
-                <option key={d.key} value={d.key}>{d.label}</option>
-              ))}
-            </select>
-          </label>
+              <label className="text-[11px] font-semibold bi-muted">
+                Dimensión en Columnas
+                <select
+                  value={pivotConfig.colDimension}
+                  onChange={(e) => onChangePivotConfig({ ...pivotConfig, colDimension: e.target.value as BiDimensionKey | "none" })}
+                  className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
+                >
+                  <option value="none">Sin columnas (resumen simple)</option>
+                  {BI_DIMENSIONS.filter((d) => d.key !== pivotConfig.rowDimension).map((d) => (
+                    <option key={d.key} value={d.key}>{d.label}</option>
+                  ))}
+                </select>
+              </label>
 
-          <label className="text-[11px] font-semibold bi-muted">
-            Criterio / Valor de celda
-            <select
-              value={pivotConfig.metric}
-              onChange={(e) => onChangePivotConfig({ ...pivotConfig, metric: e.target.value as BiMetricKey })}
-              className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
-            >
-              {BI_METRICS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-            </select>
-          </label>
+              <label className="text-[11px] font-semibold bi-muted">
+                Criterio / Valor de celda
+                <select
+                  value={pivotConfig.metric}
+                  onChange={(e) => onChangePivotConfig({ ...pivotConfig, metric: e.target.value as BiMetricKey })}
+                  className="bi-field-input mt-1 h-9 w-full rounded-lg border px-2.5 text-xs font-medium"
+                >
+                  {BI_METRICS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                </select>
+              </label>
 
-          <div className="flex flex-wrap items-end gap-1.5">
-            {pivotConfig.colDimension !== "none" && (
-              <button
-                type="button"
-                onClick={() =>
-                  onChangePivotConfig({
-                    ...pivotConfig,
-                    rowDimension: pivotConfig.colDimension as BiDimensionKey,
-                    colDimension: pivotConfig.rowDimension,
-                  })
-                }
-                className="bi-chip-btn h-9 rounded-lg border px-2.5 text-xs font-semibold"
-                title="Intercambiar filas y columnas"
-              >
-                ⇄ Invertir
-              </button>
-            )}
-            <button
-              type="button"
-              aria-pressed={pivotConfig.heatmap}
-              onClick={() => onChangePivotConfig({ ...pivotConfig, heatmap: !pivotConfig.heatmap })}
-              className={`bi-toggle-pill h-9 rounded-lg border px-2.5 text-xs font-semibold ${pivotConfig.heatmap ? "is-active" : ""}`}
-            >
-              Mapa de calor
-            </button>
-          </div>
-        </div>
+              <div className="flex flex-wrap items-end gap-1.5">
+                {pivotConfig.colDimension !== "none" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangePivotConfig({
+                        ...pivotConfig,
+                        rowDimension: pivotConfig.colDimension as BiDimensionKey,
+                        colDimension: pivotConfig.rowDimension,
+                      })
+                    }
+                    className="bi-chip-btn h-9 rounded-lg border px-2.5 text-xs font-semibold"
+                    title="Intercambiar filas y columnas"
+                  >
+                    ⇄ Invertir
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={pivotConfig.heatmap}
+                  onClick={() => onChangePivotConfig({ ...pivotConfig, heatmap: !pivotConfig.heatmap })}
+                  className={`bi-toggle-pill h-9 rounded-lg border px-2.5 text-xs font-semibold ${pivotConfig.heatmap ? "is-active" : ""}`}
+                >
+                  Mapa de calor
+                </button>
+              </div>
+            </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <input
-            type="search"
-            value={pivotSearch}
-            onChange={(e) => setPivotSearch(e.target.value)}
-            placeholder={`Filtrar ${dimensionShortLabel(pivot.rowDimension).toLowerCase()}...`}
-            aria-label="Buscar en tabla dinámica"
-            className="bi-field-input h-8 w-full max-w-xs rounded-lg border px-2.5 text-xs"
-          />
-          <span className="text-[11px] bi-muted">
-            Excel, CSV y PDF exportan automáticamente esta tabla dinámica exacta.
-          </span>
-        </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="relative w-full max-w-xs">
+                <DashboardIcon name="search" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 bi-muted" />
+                <input
+                  type="text"
+                  value={pivotSearch}
+                  onChange={(e) => setPivotSearch(e.target.value)}
+                  placeholder={`Buscar ${dimensionShortLabel(pivot.rowDimension).toLowerCase()}...`}
+                  aria-label="Buscar en tabla dinámica"
+                  className="bi-field-input h-9 w-full rounded-lg border pl-8 pr-8 text-xs"
+                />
+                {pivotSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setPivotSearch("")}
+                    aria-label="Limpiar búsqueda en tabla dinámica"
+                    className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded text-xs font-bold bi-muted"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              <span className="text-[11px] bi-muted">
+                Clic en una fila aplica filtro cruzado · Exportable desde «Exportar ▾» en Excel, CSV y PDF.
+              </span>
+            </div>
+          </>
+        )}
 
         <div className="mt-3">{renderPivotTableBody(false)}</div>
       </section>
@@ -1058,6 +969,6 @@ export function BiStudioView({
           {renderPivotTableBody(true)}
         </ReportVisualModal>
       )}
-    </div>
+    </>
   );
 }

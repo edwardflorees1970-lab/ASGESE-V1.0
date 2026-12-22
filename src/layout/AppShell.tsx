@@ -201,7 +201,9 @@ export function AppShell() {
     : location.pathname.startsWith("/app/seguimiento")
     ? (location.pathname.includes("instituciones") ? "Seguimiento de IE" : "Seguimiento de especialistas")
     : location.pathname.includes("reportes-analiticos")
-      ? "Reportes personalizados"
+      ? "Reportes BI"
+      : location.pathname.includes("tablero-powerbi")
+        ? "Tablero Power BI"
       : location.pathname.includes("gestion-monitoreos")
         ? "Crear Monitoreo"
         : location.pathname.includes("indicadores-cdd")
@@ -211,7 +213,7 @@ export function AppShell() {
               : location.pathname.includes("roles-permisos")
                 ? "Roles y permisos"
                 : location.pathname.includes("catalogos")
-                  ? "Catalogos"
+                  ? "Catálogos"
               : location.pathname.includes("instituciones")
                 ? "Instituciones"
                 : location.pathname.includes("usuarios")

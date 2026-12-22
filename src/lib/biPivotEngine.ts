@@ -32,6 +32,66 @@ export type BiChartType =
 export type BiSortBy = "desc" | "asc" | "label";
 export type BiTopN = "all" | "5" | "10" | "15" | "20";
 
+export type BiThemeId = "ugel_blue" | "emerald_mgmt" | "slate_exec" | "amber_alert";
+
+export type BiThemePalette = {
+  id: BiThemeId;
+  name: string;
+  accent: string;
+  accentDark: string;
+  colors: readonly string[];
+  primary: string;
+  secondary: string;
+  warning: string;
+};
+
+export const BI_THEMES: BiThemePalette[] = [
+  {
+    id: "ugel_blue",
+    name: "Azul UGEL",
+    accent: "#185fa5",
+    accentDark: "#38bdf8",
+    colors: ["#185fa5", "#0ea5e9", "#0b9662", "#d97706", "#6366f1", "#dc2626", "#475569"],
+    primary: "#185fa5",
+    secondary: "#0b9662",
+    warning: "#d97706",
+  },
+  {
+    id: "emerald_mgmt",
+    name: "Esmeralda Gestión",
+    accent: "#059669",
+    accentDark: "#34d399",
+    colors: ["#059669", "#0d9488", "#0284c7", "#d97706", "#7c3aed", "#e11d48", "#475569"],
+    primary: "#059669",
+    secondary: "#0d9488",
+    warning: "#d97706",
+  },
+  {
+    id: "slate_exec",
+    name: "Ejecutivo Pizarra",
+    accent: "#334155",
+    accentDark: "#94a3b8",
+    colors: ["#334155", "#0284c7", "#4f46e5", "#059669", "#d97706", "#be123c", "#64748b"],
+    primary: "#0284c7",
+    secondary: "#059669",
+    warning: "#d97706",
+  },
+  {
+    id: "amber_alert",
+    name: "Terracota y Ámbar",
+    accent: "#c2410c",
+    accentDark: "#fb923c",
+    colors: ["#c2410c", "#d97706", "#0f766e", "#1d4ed8", "#7c3aed", "#be123c", "#57534e"],
+    primary: "#c2410c",
+    secondary: "#0f766e",
+    warning: "#d97706",
+  },
+];
+
+export function getBiTheme(id: BiThemeId): BiThemePalette {
+  return BI_THEMES.find((theme) => theme.id === id) ?? BI_THEMES[0];
+}
+
 export type BiKpiKey =
   | "total_runs"
   | "finalized_runs"
@@ -46,15 +106,32 @@ export type BiCrossFilter = {
   value: string;
 };
 
+export type BiSlicerState = {
+  status: "" | "final" | "draft";
+  nivel: string;
+  distrito: string;
+  month: string;
+};
+
+export const EMPTY_BI_SLICERS: BiSlicerState = {
+  status: "",
+  nivel: "",
+  distrito: "",
+  month: "",
+};
+
 export type BiWidgetConfig = {
   id: string;
   title: string;
+  kind?: "dimension" | "question";
+  questionKey?: string;
   dimension: BiDimensionKey;
   metric: BiMetricKey;
   chartType: BiChartType;
   sortBy: BiSortBy;
   topN: BiTopN;
   span?: "half" | "full";
+  showLabels?: boolean;
 };
 
 export type BiPivotConfig = {
@@ -68,8 +145,11 @@ export type BiReportTemplate = {
   id: string;
   name: string;
   description: string;
+  recommended?: boolean;
+  highlights?: [string, string, string];
   builtIn?: boolean;
   updatedAt: string;
+  themeId?: BiThemeId;
   filters: AnalyticsReportFilters;
   visibleKpis: BiKpiKey[];
   widgets: BiWidgetConfig[];
@@ -110,6 +190,11 @@ export type BiPivotTable = {
   colTotals: Record<string, number>;
   grandTotal: number;
   maxCellValue: number;
+};
+
+export type BiSmartNarrative = {
+  headline: string;
+  bullets: string[];
 };
 
 export const BI_DIMENSIONS: Array<{ key: BiDimensionKey; label: string; shortLabel: string; group: "Territorial" | "Operativo" | "Temporal" }> = [
@@ -156,59 +241,84 @@ export const BI_DEFAULT_PRESETS: BiReportTemplate[] = [
   {
     id: "preset-executive-overview",
     name: "Panorama institucional integral",
-    description: "Cruce por especialista, cobertura territorial por distrito y evolución mensual de supervisión.",
+    description: "Vista completa para dirección y jefatura: cobertura territorial, evolución mensual y matriz REI × Nivel.",
+    recommended: true,
+    highlights: [
+      "6 indicadores clave + resumen inteligente",
+      "4 gráficos interactivos con filtro cruzado",
+      "Tabla dinámica REI × Nivel lista para PDF",
+    ],
     builtIn: true,
     updatedAt: "2026-08-01T00:00:00.000Z",
+    themeId: "ugel_blue",
     filters: { ...EMPTY_REPORT_FILTERS },
     visibleKpis: ["total_runs", "finalized_runs", "draft_runs", "completion_rate", "monitor_count", "institution_count"],
     widgets: [
-      { id: "w-distrito", title: "Cobertura por distrito (estado)", dimension: "distrito", metric: "total", chartType: "bar_stacked", sortBy: "desc", topN: "10", span: "half" },
-      { id: "w-mes", title: "Tendencia mensual de registros", dimension: "month", metric: "total", chartType: "area", sortBy: "label", topN: "all", span: "half" },
-      { id: "w-rei", title: "Avance por Red Educativa (REI)", dimension: "rei", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "15", span: "half" },
-      { id: "w-nivel", title: "Distribución por nivel educativo", dimension: "nivel", metric: "total", chartType: "donut", sortBy: "desc", topN: "all", span: "half" },
+      { id: "w-distrito", title: "Cobertura por distrito (estado)", dimension: "distrito", metric: "total", chartType: "bar_stacked", sortBy: "desc", topN: "10", span: "half", showLabels: true },
+      { id: "w-mes", title: "Tendencia mensual de registros", dimension: "month", metric: "total", chartType: "area", sortBy: "label", topN: "all", span: "half", showLabels: true },
+      { id: "w-rei", title: "Avance por Red Educativa (REI)", dimension: "rei", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "15", span: "half", showLabels: true },
+      { id: "w-nivel", title: "Distribución por nivel educativo", dimension: "nivel", metric: "total", chartType: "donut", sortBy: "desc", topN: "all", span: "half", showLabels: true },
     ],
     pivot: { rowDimension: "rei", colDimension: "nivel", metric: "total", heatmap: true },
   },
   {
     id: "preset-territorial-coverage",
     name: "Cobertura territorial y cierre",
-    description: "Evalúa la tasa de cierre por distrito, REI y nivel educativo para decisiones de jefatura.",
+    description: "Evalúa la tasa de cierre efectiva e instituciones cubiertas por distrito y estado.",
+    highlights: [
+      "Tasa de cierre (%) por distrito",
+      "Instituciones únicas monitoreadas",
+      "Tabla dinámica Distrito × Estado",
+    ],
     builtIn: true,
     updatedAt: "2026-08-01T00:00:00.000Z",
+    themeId: "emerald_mgmt",
     filters: { ...EMPTY_REPORT_FILTERS },
     visibleKpis: ["total_runs", "completion_rate", "institution_count", "draft_runs"],
     widgets: [
-      { id: "w-dist-rate", title: "Tasa de cierre por distrito (%)", dimension: "distrito", metric: "completion_rate", chartType: "bar_vertical", sortBy: "desc", topN: "10", span: "half" },
-      { id: "w-dist-iiee", title: "Instituciones únicas por distrito", dimension: "distrito", metric: "institutions", chartType: "donut", sortBy: "desc", topN: "10", span: "half" },
+      { id: "w-dist-rate", title: "Tasa de cierre por distrito (%)", dimension: "distrito", metric: "completion_rate", chartType: "bar_vertical", sortBy: "desc", topN: "10", span: "half", showLabels: true },
+      { id: "w-dist-iiee", title: "Instituciones únicas por distrito", dimension: "distrito", metric: "institutions", chartType: "donut", sortBy: "desc", topN: "10", span: "half", showLabels: true },
     ],
     pivot: { rowDimension: "distrito", colDimension: "status", metric: "total", heatmap: true },
   },
   {
     id: "preset-specialist-performance",
     name: "Desempeño por especialista",
-    description: "Productividad, estado de cierre y carga operativa de cada monitor de supervisión.",
+    description: "Productividad, estado de cierre y carga operativa por especialista e instrumento.",
+    highlights: [
+      "Comparativo Finalizadas vs En proceso",
+      "Carga por ficha / instrumento aplicado",
+      "Matriz Especialista × Nivel educativo",
+    ],
     builtIn: true,
     updatedAt: "2026-08-01T00:00:00.000Z",
+    themeId: "slate_exec",
     filters: { ...EMPTY_REPORT_FILTERS },
     visibleKpis: ["total_runs", "finalized_runs", "draft_runs", "monitor_count", "avg_per_monitor"],
     widgets: [
-      { id: "w-mon-stack", title: "Fichas por especialista (Finalizada vs En proceso)", dimension: "monitor_name", metric: "total", chartType: "bar_stacked", sortBy: "desc", topN: "15", span: "half" },
-      { id: "w-mon-ficha", title: "Aplicación por instrumento / ficha", dimension: "template_name", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "10", span: "half" },
+      { id: "w-mon-stack", title: "Fichas por especialista (estado)", dimension: "monitor_name", metric: "total", chartType: "bar_stacked", sortBy: "desc", topN: "15", span: "half", showLabels: true },
+      { id: "w-mon-ficha", title: "Aplicación por instrumento / ficha", dimension: "template_name", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "10", span: "half", showLabels: true },
     ],
     pivot: { rowDimension: "monitor_name", colDimension: "nivel", metric: "total", heatmap: true },
   },
   {
     id: "preset-monthly-monitoring",
     name: "Evolución de monitoreos y fichas",
-    description: "Seguimiento temporal de campañas de monitoreo y comportamiento mensual.",
+    description: "Seguimiento temporal de campañas de monitoreo y comportamiento mensual de cierre.",
+    highlights: [
+      "Línea temporal de fichas finalizadas",
+      "Volumen acumulado por monitoreo",
+      "Matriz Monitoreo × Mes de registro",
+    ],
     builtIn: true,
     updatedAt: "2026-08-01T00:00:00.000Z",
+    themeId: "amber_alert",
     filters: { ...EMPTY_REPORT_FILTERS },
     visibleKpis: ["total_runs", "finalized_runs", "completion_rate", "institution_count"],
     widgets: [
-      { id: "w-mes-line", title: "Evolución mensual de fichas finalizadas", dimension: "month", metric: "finalizada", chartType: "line", sortBy: "label", topN: "all", span: "full" },
-      { id: "w-monitoreo-bar", title: "Volumen por monitoreo", dimension: "monitoreo_name", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "10", span: "half" },
-      { id: "w-estado-donut", title: "Composición por estado", dimension: "status", metric: "total", chartType: "donut", sortBy: "desc", topN: "all", span: "half" },
+      { id: "w-mes-line", title: "Evolución mensual de fichas finalizadas", dimension: "month", metric: "finalizada", chartType: "line", sortBy: "label", topN: "all", span: "full", showLabels: true },
+      { id: "w-monitoreo-bar", title: "Volumen por monitoreo", dimension: "monitoreo_name", metric: "total", chartType: "bar_horizontal", sortBy: "desc", topN: "10", span: "half", showLabels: true },
+      { id: "w-estado-donut", title: "Composición por estado", dimension: "status", metric: "total", chartType: "donut", sortBy: "desc", topN: "all", span: "half", showLabels: true },
     ],
     pivot: { rowDimension: "monitoreo_name", colDimension: "month", metric: "total", heatmap: true },
   },
@@ -237,6 +347,18 @@ export function formatBiMetricValue(value: number, metric: BiMetricKey): string 
     return `${value.toLocaleString("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
   }
   return Math.round(value).toLocaleString("es-PE");
+}
+
+export function formatRelativeTime(date: Date, now: Date = new Date()): string {
+  const diffSeconds = Math.max(0, Math.floor((now.getTime() - date.getTime()) / 1000));
+  if (diffSeconds < 45) return "Actualizado ahora";
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes === 1) return "Actualizado hace 1 min";
+  if (diffMinutes < 60) return `Actualizado hace ${diffMinutes} min`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours === 1) return "Actualizado hace 1 h";
+  if (diffHours < 24) return `Actualizado hace ${diffHours} h`;
+  return `Actualizado el ${date.toLocaleDateString("es-PE")}`;
 }
 
 function cleanText(value: string | null | undefined, fallback: string): string {
@@ -274,6 +396,58 @@ export function normalizeDimensionValue(row: MonitorDetailRow, dimension: BiDime
     case "status":
       return row.status === "final" ? "Finalizada" : "En proceso";
   }
+}
+
+export function applySlicers(rows: MonitorDetailRow[], slicers: BiSlicerState): MonitorDetailRow[] {
+  if (!slicers.status && !slicers.nivel && !slicers.distrito && !slicers.month) return rows;
+  return rows.filter((row) => {
+    if (slicers.status) {
+      const isFinal = row.status === "final";
+      if (slicers.status === "final" && !isFinal) return false;
+      if (slicers.status === "draft" && isFinal) return false;
+    }
+    if (slicers.nivel && normalizeDimensionValue(row, "nivel") !== slicers.nivel) return false;
+    if (slicers.distrito && normalizeDimensionValue(row, "distrito") !== slicers.distrito) return false;
+    if (slicers.month && normalizeDimensionValue(row, "month") !== slicers.month) return false;
+    return true;
+  });
+}
+
+export function extractSlicerOptions(rows: MonitorDetailRow[]): {
+  niveles: Array<{ value: string; count: number }>;
+  distritos: Array<{ value: string; count: number }>;
+  months: Array<{ value: string; count: number }>;
+  statusCounts: { total: number; final: number; draft: number };
+} {
+  const nivelMap = new Map<string, number>();
+  const distritoMap = new Map<string, number>();
+  const monthMap = new Map<string, number>();
+  let finalCount = 0;
+  let draftCount = 0;
+
+  for (const row of rows) {
+    if (row.status === "final") finalCount += 1;
+    else draftCount += 1;
+
+    const nivel = normalizeDimensionValue(row, "nivel");
+    nivelMap.set(nivel, (nivelMap.get(nivel) ?? 0) + 1);
+
+    const distrito = normalizeDimensionValue(row, "distrito");
+    distritoMap.set(distrito, (distritoMap.get(distrito) ?? 0) + 1);
+
+    const month = normalizeDimensionValue(row, "month");
+    monthMap.set(month, (monthMap.get(month) ?? 0) + 1);
+  }
+
+  const byCountDesc = (a: { value: string; count: number }, b: { value: string; count: number }) =>
+    b.count - a.count || a.value.localeCompare(b.value, "es", { numeric: true });
+
+  return {
+    niveles: Array.from(nivelMap, ([value, count]) => ({ value, count })).sort(byCountDesc),
+    distritos: Array.from(distritoMap, ([value, count]) => ({ value, count })).sort(byCountDesc),
+    months: Array.from(monthMap, ([value, count]) => ({ value, count })).sort((a, b) => a.value.localeCompare(b.value)),
+    statusCounts: { total: rows.length, final: finalCount, draft: draftCount },
+  };
 }
 
 export function applyCrossFilter(rows: MonitorDetailRow[], crossFilter: BiCrossFilter | null): MonitorDetailRow[] {
@@ -420,6 +594,54 @@ export function aggregateSeries(
     if (Number.isFinite(limit) && limit > 0) return items.slice(0, limit);
   }
   return items;
+}
+
+export function generateSmartNarrative(rows: MonitorDetailRow[], crossFilter: BiCrossFilter | null): BiSmartNarrative {
+  const kpis = computeBiKpis(rows);
+  if (kpis.total_runs === 0) {
+    return {
+      headline: "Sin registros en el corte seleccionado.",
+      bullets: ["Ajusta los segmentadores o limpia los filtros activos para explorar los registros institucionales."],
+    };
+  }
+
+  const num = new Intl.NumberFormat("es-PE");
+  const pct = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const scopePrefix = crossFilter
+    ? `En el subconjunto ${dimensionShortLabel(crossFilter.dimension)} = "${crossFilter.value}"`
+    : "En el corte institucional activo";
+
+  const headline = `${scopePrefix} se consolidan ${num.format(kpis.total_runs)} fichas en ${num.format(kpis.institution_count)} IIEE (${pct.format(kpis.completion_rate)}% de cierre efectivo).`;
+
+  const bullets: string[] = [];
+
+  const byDistrict = aggregateSeries(rows, "distrito", "total", "desc", "5").filter((item) => item.label !== "Sin distrito");
+  if (byDistrict.length > 0) {
+    const top = byDistrict[0];
+    bullets.push(`Mayor concentración territorial: ${top.label} reúne ${num.format(top.total)} fichas (${pct.format(top.percentage)}% del corte) con ${pct.format(top.completionRate)}% de cierre.`);
+  }
+
+  const byRei = aggregateSeries(rows, "rei", "total", "desc", "5").filter((item) => item.label !== "Sin REI");
+  if (byRei.length > 0) {
+    const topRei = byRei[0];
+    bullets.push(`Red Educativa líder: REI ${topRei.label} registra ${num.format(topRei.total)} fichas (${num.format(topRei.institutions)} IIEE únicas cubiertas).`);
+  }
+
+  if (kpis.draft_runs > 0) {
+    const pendingRate = pct.format((kpis.draft_runs * 100) / kpis.total_runs);
+    bullets.push(`Seguimiento pendiente: ${num.format(kpis.draft_runs)} fichas (${pendingRate}%) permanecen en proceso y requieren consolidación de cierre.`);
+  } else {
+    bullets.push("Cierre óptimo: el 100% de las fichas del corte activo se encuentran finalizadas.");
+  }
+
+  const byMonth = aggregateSeries(rows, "month", "total", "label", "all").filter((item) => item.label !== "Sin fecha");
+  if (byMonth.length >= 2) {
+    const peak = [...byMonth].sort((a, b) => b.total - a.total)[0];
+    const latest = byMonth[byMonth.length - 1];
+    bullets.push(`Comportamiento mensual: el pico se registró en ${peak.label} (${num.format(peak.total)} fichas); el último mes con actividad es ${latest.label} (${num.format(latest.total)}).`);
+  }
+
+  return { headline, bullets: bullets.slice(0, 3) };
 }
 
 export function buildPivotTable(
