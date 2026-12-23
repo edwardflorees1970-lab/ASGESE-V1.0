@@ -1,7 +1,7 @@
 /* ===== Seguimiento por monitoreo ===== */
 .seg-page .tracking-panel { border: 1px solid var(--app-border); }
 .seg-kpis { display: grid; grid-template-columns: repeat(4, minmax(5.2rem, 1fr)); gap: .45rem; margin-top: .7rem; max-width: 28rem; }
-.seg-toast { position: fixed; right: 1rem; top: 1rem; z-index: 50; padding: .55rem .9rem; border-radius: .75rem; font-size: .78rem; font-weight: 600; color: #fff; box-shadow: var(--app-shadow-md); }
+.seg-toast { position: fixed; right: 1rem; top: 5rem; z-index: 50; padding: .55rem .9rem; border-radius: .75rem; font-size: .78rem; font-weight: 600; color: #fff; box-shadow: var(--app-shadow-md); }
 .seg-toast.is-ok { background: var(--app-success); }
 .seg-toast.is-err { background: var(--app-danger); }
 .seg-empty, .seg-error { padding: 1.2rem; font-size: .85rem; color: var(--app-muted); }

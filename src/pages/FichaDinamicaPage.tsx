@@ -1511,10 +1511,11 @@ export function FichaDinamicaPage() {
     <div className="dynamic-form-page monitoring-page space-y-4 text-white">
       {toast && (
         <div
-          className={`fixed left-1/2 top-1/2 z-50 w-[min(calc(100vw-2rem),32rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl px-4 py-4 text-center text-sm shadow-2xl backdrop-blur ${
+          role="status"
+          className={`fixed right-4 top-20 z-50 w-[min(calc(100vw-2rem),26rem)] rounded-2xl px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur ${
             toast.type === "ok"
-              ? "border border-emerald-500/40 bg-emerald-500/20 text-emerald-100"
-              : "border border-red-500/40 bg-red-500/20 text-red-100"
+              ? "border border-emerald-500/40 bg-[var(--app-surface)] text-[var(--app-success)]"
+              : "border border-red-500/40 bg-[var(--app-surface)] text-[var(--app-danger)]"
           }`}
         >
           {toast.msg}
@@ -2500,24 +2501,24 @@ export function FichaDinamicaPage() {
             type="button"
             onClick={() => saveRun("borrador")}
             disabled={saving}
-            className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100 hover:bg-amber-500/20 disabled:opacity-60"
+            className="rounded-lg border border-amber-500/35 bg-amber-500/12 px-3.5 py-2.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/20 disabled:opacity-60"
           >
-            Guardar borrador
+            {saving ? "Guardando..." : "Guardar borrador"}
           </button>
         )}
         <button
           type="button"
           onClick={() => saveRun("draft")}
           disabled={saving}
-          className="executive-primary-action rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-60"
+          className="executive-primary-action rounded-lg border px-4 py-2.5 text-xs font-semibold disabled:opacity-60"
         >
-          {isEditMode ? "Enviar" : "Guardar en BD"}
+          {saving ? "Guardando ficha..." : isEditMode ? "Guardar cambios" : "Guardar ficha"}
         </button>
         <button
           type="button"
           onClick={clearDraft}
           disabled={saving}
-          className="monitoring-secondary-action rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-60"
+          className="monitoring-secondary-action rounded-lg border px-3.5 py-2.5 text-xs font-semibold disabled:opacity-60"
         >
           Limpiar ficha
         </button>
@@ -2526,8 +2527,12 @@ export function FichaDinamicaPage() {
       {showUp && (
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          className="fixed bottom-20 right-5 rounded-full border border-white/10 bg-white/10 px-3 py-2 text-xs text-white/80"
+          onClick={() => {
+            const scroller = document.getElementById("main-content");
+            if (scroller) scroller.scrollTo({ top: 0, behavior: "smooth" });
+            else window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+          className="fixed bottom-20 right-5 rounded-full border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2 text-xs font-semibold text-[var(--app-text)] shadow-md"
         >
           ↑ Arriba
         </button>
@@ -2535,8 +2540,12 @@ export function FichaDinamicaPage() {
       {showDown && (
         <button
           type="button"
-          onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}
-          className="fixed bottom-8 right-5 rounded-full border border-white/10 bg-white/10 px-3 py-2 text-xs text-white/80"
+          onClick={() => {
+            const scroller = document.getElementById("main-content");
+            if (scroller) scroller.scrollTo({ top: scroller.scrollHeight, behavior: "smooth" });
+            else window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+          }}
+          className="fixed bottom-8 right-5 rounded-full border border-[var(--app-border)] bg-[var(--app-surface)] px-3 py-2 text-xs font-semibold text-[var(--app-text)] shadow-md"
         >
           ↓ Abajo
         </button>

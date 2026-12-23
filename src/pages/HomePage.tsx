@@ -432,13 +432,11 @@ export function HomePage() {
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="dashboard-tone-blue rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.13em]">Business Intelligence</span>
-            <span className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold ${isTestMode ? "dashboard-tone-amber" : "dashboard-tone-green"}`}>{isTestMode ? "Entorno de prueba" : "Datos de producción"}</span>
-            <span className="dashboard-tone-violet rounded-full border px-2.5 py-1 text-[10px] font-semibold">
-              {canSeeAll ? "Vista general" : "Mis estadísticas"}
+            <span className="dashboard-tone-blue rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.13em]">
+              {canSeeAll ? "Resumen general · UGEL 06" : "Mis estadísticas"}
             </span>
           </div>
-          <h1 className="mt-3 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">Dashboard ejecutivo</h1>
+          <h1 className="mt-2.5 text-2xl font-semibold tracking-[-0.035em] text-white sm:text-3xl">Dashboard ejecutivo</h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-6 text-white/50">
             {canSeeAll
               ? "Seguimiento consolidado de fichas, avance operativo y participación de usuarios."

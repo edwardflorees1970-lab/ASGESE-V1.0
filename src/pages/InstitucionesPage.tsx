@@ -502,13 +502,14 @@ export function InstitucionesPage() {
   return (
     <div className="institutions-page text-white">
       {toast && (
-        <div className="fixed right-4 top-4 z-50">
+        <div className="fixed right-4 top-20 z-50">
           <div
+            role="status"
             className={cls(
-              "rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur",
+              "rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur",
               toast.type === "ok"
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
-                : "border-red-500/30 bg-red-500/10 text-red-100"
+                ? "border-emerald-500/35 bg-[var(--app-surface)] text-[var(--app-success)]"
+                : "border-red-500/35 bg-[var(--app-surface)] text-[var(--app-danger)]"
             )}
           >
             {toast.msg}
@@ -879,9 +880,9 @@ export function InstitucionesPage() {
               type="button"
               onClick={save}
               disabled={saving}
-              className="rounded-xl border border-white/10 bg-white/15 px-4 py-2 text-sm text-white hover:bg-white/20"
+              className="executive-primary-action min-h-[42px] rounded-xl px-5 py-2 text-sm font-semibold disabled:opacity-50"
             >
-              {saving ? "Guardando..." : "Guardar"}
+              {saving ? "Guardando..." : "Guardar institución"}
             </button>
           </div>
         </div>

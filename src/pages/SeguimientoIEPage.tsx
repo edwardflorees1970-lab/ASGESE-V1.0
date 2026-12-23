@@ -326,8 +326,75 @@ export function SeguimientoIEPage() {
                     </select>
                   </div>
 
+                  {(estado !== "todas" || busca.trim() || rei || nivel || distrito || esp) && (
+                    <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+                      {estado !== "todas" && (
+                        <button type="button" onClick={() => { setEstado("todas"); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          Estado: {FILTROS.find((f) => f.id === estado)?.label ?? estado} ×
+                        </button>
+                      )}
+                      {rei && (
+                        <button type="button" onClick={() => { setRei(""); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          REI: {rei} ×
+                        </button>
+                      )}
+                      {nivel && (
+                        <button type="button" onClick={() => { setNivel(""); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          Nivel: {nivel} ×
+                        </button>
+                      )}
+                      {distrito && (
+                        <button type="button" onClick={() => { setDistrito(""); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          Distrito: {distrito} ×
+                        </button>
+                      )}
+                      {esp && (
+                        <button type="button" onClick={() => { setEsp(""); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          Especialista: {especialistas.find((e) => e.user_id === esp)?.nombre ?? "Seleccionado"} ×
+                        </button>
+                      )}
+                      {busca.trim() && (
+                        <button type="button" onClick={() => { setBusca(""); resetPage(); }} className="rounded-full border border-[var(--app-border)] bg-[var(--app-surface-2)] px-2.5 py-1 font-semibold text-[var(--app-text)]">
+                          Búsqueda: {busca.trim()} ×
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEstado("todas");
+                          setBusca("");
+                          setRei("");
+                          setNivel("");
+                          setDistrito("");
+                          setEsp("");
+                          resetPage();
+                        }}
+                        className="px-2 py-1 font-semibold text-[var(--app-accent)] underline underline-offset-4"
+                      >
+                        Limpiar filtros
+                      </button>
+                    </div>
+                  )}
+
                   {filtradas.length === 0 ? (
-                    <p className="seg-empty-inline">Ninguna IE coincide con los filtros.</p>
+                    <div className="seg-empty-inline flex flex-wrap items-center gap-3">
+                      <span>Ninguna IE coincide con los filtros.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEstado("todas");
+                          setBusca("");
+                          setRei("");
+                          setNivel("");
+                          setDistrito("");
+                          setEsp("");
+                          resetPage();
+                        }}
+                        className="font-semibold text-[var(--app-accent)] underline underline-offset-4"
+                      >
+                        Restablecer filtros
+                      </button>
+                    </div>
                   ) : (
                     <>
                       <div className="seg-table-wrap">

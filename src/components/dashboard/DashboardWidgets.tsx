@@ -349,32 +349,44 @@ export function SearchableFilter({
       <span className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.11em] text-white/45">
         <DashboardIcon name="search" className="h-3.5 w-3.5" />{label}
       </span>
-      <input
-        ref={anchorRef}
-        type="search"
-        value={open ? query : selectedLabel}
-        onFocus={() => { setOpen(true); setQuery(""); }}
-        onClick={() => setOpen(true)}
-        onBlur={() => window.setTimeout(() => setOpen(false), 140)}
-        onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setOpen(false);
-          if (event.key === "Enter" && visibleOptions[0]) {
-            event.preventDefault();
-            select(visibleOptions[0].value);
-          }
-        }}
-        className="dashboard-control h-11 w-full rounded-xl border px-3 outline-none"
-        placeholder={placeholder}
-        title={open ? undefined : selectedLabel}
-        autoComplete="off"
-        spellCheck={false}
-        aria-controls={open ? menuId : undefined}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-autocomplete="list"
-        role="combobox"
-      />
+      <div className="relative">
+        <input
+          ref={anchorRef}
+          type="search"
+          value={open ? query : selectedLabel}
+          onFocus={() => { setOpen(true); setQuery(""); }}
+          onClick={() => setOpen(true)}
+          onBlur={() => window.setTimeout(() => setOpen(false), 140)}
+          onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setOpen(false);
+            if (event.key === "Enter" && visibleOptions[0]) {
+              event.preventDefault();
+              select(visibleOptions[0].value);
+            }
+          }}
+          className="dashboard-control h-11 w-full rounded-xl border pl-3 pr-9 outline-none"
+          placeholder={placeholder}
+          title={open ? undefined : selectedLabel}
+          autoComplete="off"
+          spellCheck={false}
+          aria-controls={open ? menuId : undefined}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-autocomplete="list"
+          role="combobox"
+        />
+        <svg
+          viewBox="0 0 20 20"
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--app-muted)] transition-transform ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
       {open && menuPosition && createPortal(
         <div
           id={menuId}

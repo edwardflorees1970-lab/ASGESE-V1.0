@@ -2155,13 +2155,14 @@ export function ReportesPage() {
   return (
     <div className="reports-page text-white">
       {toast && (
-        <div className="fixed right-4 top-4 z-50">
+        <div className="fixed right-4 top-20 z-50">
           <div
+            role="status"
             className={cls(
-              "rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur",
+              "rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur",
               toast.type === "ok"
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
-                : "border-red-500/30 bg-red-500/10 text-red-100"
+                ? "border-emerald-500/35 bg-[var(--app-surface)] text-[var(--app-success)]"
+                : "border-red-500/35 bg-[var(--app-surface)] text-[var(--app-danger)]"
             )}
           >
             {toast.msg}
@@ -2572,7 +2573,7 @@ export function ReportesPage() {
               onChange={(e) => setSelectedFicha(e.target.value)}
               className="reports-control w-full rounded-xl border px-3 py-2.5 text-sm outline-none"
             >
-              <option value="ALL">Seleccionar ficha...</option>
+              <option value="ALL">Todas las fichas</option>
               {monitoreoFichas.map((f) => (
                 <option key={f.id} value={f.form_template_id ?? ""}>
                   {f.titulo || f.codigo}
@@ -2589,8 +2590,8 @@ export function ReportesPage() {
               className="reports-control w-full rounded-xl border px-3 py-2.5 text-sm outline-none"
             >
               <option value="ALL">Todos</option>
-              <option value="draft">borrador</option>
-              <option value="final">final</option>
+              <option value="draft">En proceso</option>
+              <option value="final">Finalizada</option>
             </select>
           </label>
 
@@ -2632,10 +2633,25 @@ export function ReportesPage() {
             />
           </label>
 
-          <div className="flex items-end">
-            <div className="text-xs text-white/50">
+          <div className="flex flex-col justify-end gap-1.5">
+            <div className="text-xs font-medium text-[var(--app-muted)]">
               {loading ? "Cargando..." : `${visibleRuns.length} resultado(s)`}
             </div>
+            {(selectedFicha !== "ALL" || status !== "ALL" || roleFilter !== "ALL" || monitorQuery.trim() !== "" || colegioQuery.trim() !== "") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFicha("ALL");
+                  setStatus("ALL");
+                  setRoleFilter("ALL");
+                  setMonitorQuery("");
+                  setColegioQuery("");
+                }}
+                className="w-fit text-xs font-semibold text-[var(--app-accent)] underline underline-offset-4"
+              >
+                Limpiar filtros
+              </button>
+            )}
           </div>
 
           <label className="block">

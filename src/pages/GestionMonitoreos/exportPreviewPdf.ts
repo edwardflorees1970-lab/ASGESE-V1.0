@@ -1,5 +1,5 @@
 import jsPDF from "jspdf";
-import logoUrl from "../../assets/logoagebresf.png";
+import logoUrl from "../../assets/ugel06_3.jpg";
 import type { HeaderFieldDef } from "../../lib/dynamicHeader";
 import { DEFAULT_NIVEL_INFO } from "./constants";
 import { loadImage, normalizeExtraFields, toDataUrl, groupMatrixCols, sectionRomanNumeral, buildTablaMatrizFlags } from "./helpers";

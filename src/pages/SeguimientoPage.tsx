@@ -5,6 +5,7 @@ import { useAuth } from "../app/AuthProvider";
 import { useAppConfig } from "../app/AppConfigProvider";
 import { daysFromToday, todayDateOnly } from "../lib/monitoreoVigencia";
 import { SkeletonCards, SkeletonLine } from "../components/Skeleton";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { SeguimientoHero, SeguimientoToast } from "../components/SeguimientoHero";
 import {
   daysSince,
@@ -473,6 +474,8 @@ function CompromisosPanel({
   const [filtro, setFiltro] = useState<FiltroComp>("abiertos");
   const [cerrando, setCerrando] = useState<string | null>(null);
   const [nota, setNota] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Compromiso | null>(null);
 
   const today = todayDateOnly();
   const fichaById = useMemo(() => new Map(fichas.map((f) => [f.id, f])), [fichas]);
@@ -520,26 +523,34 @@ function CompromisosPanel({
   };
 
   const cambiarEstado = async (c: Compromiso, estado: Compromiso["estado"], notaCierre?: string) => {
+    setBusyId(c.id);
     const { error } = await supabase
       .from("monitoreo_compromiso")
       .update({ estado, nota_cierre: estado === "pendiente" ? null : (notaCierre?.trim() || null) })
       .eq("id", c.id);
+    setBusyId(null);
     if (error) {
       onToast({ type: "err", msg: error.message });
       return;
     }
     setCerrando(null);
     setNota("");
+    onToast({ type: "ok", msg: estado === "cumplido" ? "Compromiso marcado como cumplido." : estado === "anulado" ? "Compromiso anulado." : "Compromiso reabierto." });
     await onChanged();
   };
 
-  const eliminar = async (c: Compromiso) => {
-    if (!window.confirm("¿Eliminar este compromiso? No se puede deshacer.")) return;
-    const { error } = await supabase.from("monitoreo_compromiso").delete().eq("id", c.id);
+  const confirmEliminar = async () => {
+    if (!pendingDelete) return;
+    setBusyId(pendingDelete.id);
+    const { error } = await supabase.from("monitoreo_compromiso").delete().eq("id", pendingDelete.id);
+    setBusyId(null);
     if (error) {
       onToast({ type: "err", msg: error.message });
+      setPendingDelete(null);
       return;
     }
+    setPendingDelete(null);
+    onToast({ type: "ok", msg: "Compromiso eliminado." });
     await onChanged();
   };
 
@@ -650,10 +661,10 @@ function CompromisosPanel({
                           className="rounded-lg border px-3 py-1.5 text-sm"
                           aria-label="Nota de verificación"
                         />
-                        <button type="button" className="tracking-primary-action rounded-lg border px-3 py-1.5 text-xs" onClick={() => cambiarEstado(c, "cumplido", nota)}>
-                          Confirmar
+                        <button type="button" disabled={busyId === c.id} className="tracking-primary-action rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50" onClick={() => void cambiarEstado(c, "cumplido", nota)}>
+                          {busyId === c.id ? "Guardando..." : "Confirmar"}
                         </button>
-                        <button type="button" className="seg-btn" onClick={() => { setCerrando(null); setNota(""); }}>
+                        <button type="button" disabled={busyId === c.id} className="seg-btn" onClick={() => { setCerrando(null); setNota(""); }}>
                           Cancelar
                         </button>
                       </div>
@@ -663,16 +674,20 @@ function CompromisosPanel({
                     <div className="seg-comp__actions">
                       {c.estado === "pendiente" ? (
                         <>
-                          <button type="button" className="tracking-primary-action rounded-lg border px-3 py-1.5 text-xs" onClick={() => { setCerrando(c.id); setNota(""); }}>
+                          <button type="button" disabled={busyId === c.id} className="tracking-primary-action rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50" onClick={() => { setCerrando(c.id); setNota(""); }}>
                             Marcar cumplido
                           </button>
-                          <button type="button" className="seg-btn" onClick={() => cambiarEstado(c, "anulado")}>Anular</button>
+                          <button type="button" disabled={busyId === c.id} className="seg-btn disabled:opacity-50" onClick={() => void cambiarEstado(c, "anulado")}>
+                            {busyId === c.id ? "Actualizando..." : "Anular"}
+                          </button>
                         </>
                       ) : (
-                        <button type="button" className="seg-btn" onClick={() => cambiarEstado(c, "pendiente")}>Reabrir</button>
+                        <button type="button" disabled={busyId === c.id} className="seg-btn disabled:opacity-50" onClick={() => void cambiarEstado(c, "pendiente")}>
+                          {busyId === c.id ? "Reabriendo..." : "Reabrir"}
+                        </button>
                       )}
                       {(isAdmin || c.created_by === userId) && (
-                        <button type="button" className="seg-btn is-danger" onClick={() => eliminar(c)}>Eliminar</button>
+                        <button type="button" disabled={busyId === c.id} className="seg-btn is-danger disabled:opacity-50" onClick={() => setPendingDelete(c)}>Eliminar</button>
                       )}
                     </div>
                   )}
@@ -682,6 +697,18 @@ function CompromisosPanel({
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Eliminar compromiso"
+        description="¿Deseas eliminar este compromiso? Esta acción no se puede deshacer."
+        confirmText="Eliminar"
+        cancelText="Cancelar"
+        variant="danger"
+        busy={Boolean(pendingDelete && busyId === pendingDelete.id)}
+        onConfirm={() => void confirmEliminar()}
+        onClose={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

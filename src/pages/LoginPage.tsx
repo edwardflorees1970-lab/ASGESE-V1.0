@@ -234,7 +234,13 @@ export function LoginPage() {
             <button type="button" aria-pressed={mode === "admin"} onClick={() => changeMode("admin")} className="login-mode-option rounded-lg px-3 text-[13px] font-semibold">Administrador</button>
           </div>
 
-          <div className="mt-4 space-y-3 sm:mt-5 sm:space-y-4">
+          <form
+            className="mt-4 space-y-3 sm:mt-5 sm:space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!loading && !(turnstileEnabled && !captchaToken)) void handleLogin();
+            }}
+          >
             <div key={mode} className="login-credential-panel">
               {mode === "usuario" ? (
                 <label className="block">
@@ -297,11 +303,16 @@ export function LoginPage() {
 
             {errorMsg && <div role="alert" className="login-error-message rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-700 dark:text-red-200">{errorMsg}</div>}
 
-            <button type="button" onClick={handleLogin} disabled={loading || (turnstileEnabled && !captchaToken)} aria-busy={loading} className={`executive-primary-action login-submit-button mt-1 h-11 w-full rounded-xl text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 lg:h-12 ${loading ? "is-loading" : ""}`}>
+            <button type="submit" disabled={loading || (turnstileEnabled && !captchaToken)} aria-busy={loading} className={`executive-primary-action login-submit-button mt-1 h-11 w-full rounded-xl text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 lg:h-12 ${loading ? "is-loading" : ""}`}>
               {loading && <span className="login-submit-spinner" aria-hidden="true" />}
               <span>{loading ? "Verificando acceso..." : "Ingresar al sistema"}</span>
             </button>
-          </div>
+            {turnstileEnabled && !captchaToken && !loading && (
+              <p className="text-center text-[11px] text-[var(--app-muted)]">
+                Espera a que finalice la verificación de seguridad para habilitar el acceso.
+              </p>
+            )}
+          </form>
 
           <div className="mt-4 border-t border-[var(--app-border)] pt-2 text-center text-[9px] leading-4 text-[var(--app-muted-2)] lg:mt-7 lg:pt-4 lg:text-[10px] lg:leading-5">
             <p>Acceso exclusivo para usuarios autorizados · ASGESE 2026</p>

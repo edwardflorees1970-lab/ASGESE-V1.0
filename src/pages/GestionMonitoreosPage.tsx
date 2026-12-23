@@ -2172,12 +2172,13 @@ export function GestionMonitoreosPage() {
   return (
     <div className="management-page space-y-5">
       {toast && (
-        <div className="fixed right-4 top-4 z-50">
+        <div className="fixed right-4 top-20 z-50">
           <div
-            className={`rounded-xl border px-4 py-3 text-sm shadow-xl backdrop-blur ${
+            role="status"
+            className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-xl backdrop-blur ${
               toast.type === "ok"
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
-                : "border-red-500/30 bg-red-500/10 text-red-100"
+                ? "border-emerald-500/35 bg-[var(--app-surface)] text-[var(--app-success)]"
+                : "border-red-500/35 bg-[var(--app-surface)] text-[var(--app-danger)]"
             }`}
           >
             {toast.msg}

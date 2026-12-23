@@ -894,6 +894,8 @@ aside .agebre-shell-icon-button:hover {
   background-color: var(--app-surface-2) !important;
 }
 
+[data-theme="light"] .border-white\/5,
+[data-theme="light"] .border-white\/8,
 [data-theme="light"] .border-white\/10,
 [data-theme="light"] .border-white\/15,
 [data-theme="light"] .border-white\/20,
@@ -901,8 +903,19 @@ aside .agebre-shell-icon-button:hover {
   border-color: var(--app-border) !important;
 }
 
-[data-theme="light"] .text-white {
+[data-theme="light"] .divide-white\/5 > :not([hidden]) ~ :not([hidden]),
+[data-theme="light"] .divide-white\/8 > :not([hidden]) ~ :not([hidden]),
+[data-theme="light"] .divide-white\/10 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--app-border) !important;
+}
+
+[data-theme="light"] .text-white:not([class*="bg-blue-6"]):not([class*="bg-blue-7"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-7"]):not([class*="bg-green-6"]):not([class*="bg-red-5"]):not([class*="bg-red-6"]):not([class*="bg-rose-6"]):not([class*="bg-sky-6"]):not([class*="bg-teal-6"]):not([class*="bg-indigo-6"]):not([class*="bg-slate-9"]):not([class*="bg-zinc-9"]):not([class*="bg-black"]):not(.preserve-white) {
   color: var(--app-text) !important;
+}
+
+[data-theme="light"] .preserve-white,
+[data-theme="light"] .preserve-white * {
+  color: #ffffff !important;
 }
 
 [data-theme="light"] .text-white\/90,
@@ -986,8 +999,30 @@ aside .agebre-shell-icon-button:hover {
   opacity: 1;
 }
 
-[data-theme="light"] .text-red-100 {
+[data-theme="light"] .text-red-100,
+[data-theme="light"] .text-red-200,
+[data-theme="light"] .text-red-300,
+[data-theme="light"] .text-rose-200,
+[data-theme="light"] .text-rose-300 {
   color: var(--app-danger) !important;
+}
+
+[data-theme="light"] .text-cyan-200,
+[data-theme="light"] .text-cyan-300,
+[data-theme="light"] .text-sky-100,
+[data-theme="light"] .text-sky-200,
+[data-theme="light"] .text-sky-300 {
+  color: var(--app-info) !important;
+}
+
+[data-theme="light"] .text-emerald-200,
+[data-theme="light"] .text-emerald-300 {
+  color: var(--app-success) !important;
+}
+
+[data-theme="light"] .text-amber-200,
+[data-theme="light"] .text-amber-300 {
+  color: var(--app-warning) !important;
 }
 
 [data-theme="light"] .text-amber-100 {

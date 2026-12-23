@@ -110,13 +110,13 @@ export function CameraCapture({
 
   if (preview) {
     return (
-      <div className="overflow-hidden rounded-xl border border-white/10 bg-black">
+      <div className="preserve-white overflow-hidden rounded-xl border border-white/10 bg-black">
         <img src={preview} alt="Foto de verificación capturada" className="aspect-[3/4] w-full object-cover" />
         <div className="flex gap-2 p-2">
-          <button type="button" onClick={retake} className="flex-1 rounded-lg border border-white/10 px-3 py-2 text-xs text-white/80 hover:bg-white/10">
+          <button type="button" onClick={retake} className="min-h-[44px] flex-1 rounded-lg border border-white/25 px-3 py-2 text-xs font-semibold text-white hover:bg-white/10">
             Repetir foto
           </button>
-          <button type="button" onClick={confirm} className="executive-primary-action flex-1 rounded-lg px-3 py-2 text-xs font-semibold">
+          <button type="button" onClick={confirm} className="executive-primary-action min-h-[44px] flex-1 rounded-lg px-3 py-2 text-xs font-semibold">
             Usar esta foto
           </button>
         </div>
@@ -125,27 +125,27 @@ export function CameraCapture({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-black">
+    <div className="preserve-white relative overflow-hidden rounded-xl border border-white/10 bg-black">
       <video ref={videoRef} playsInline muted className="aspect-[3/4] w-full scale-x-[-1] object-cover" />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-3">
-        <div className="rounded-lg bg-black/50 px-3 py-1.5 text-center text-[11px] leading-tight text-white/90">
+        <div className="rounded-lg bg-black/65 px-3 py-1.5 text-center text-[11px] leading-tight text-white">
           {TIPS.map((tip) => (
             <div key={tip}>{tip}</div>
           ))}
         </div>
-        <div className="mb-2 h-[62%] w-[52%] rounded-[50%] border-2 border-dashed border-white/70" />
+        <div className="mb-2 h-[62%] w-[52%] rounded-[50%] border-2 border-dashed border-white/75" />
       </div>
       {ready && (
         <button
           type="button"
           onClick={takePhoto}
-          className="executive-primary-action absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full px-5 py-2.5 text-xs font-semibold shadow-lg"
+          className="executive-primary-action absolute bottom-3 left-1/2 min-h-[44px] -translate-x-1/2 rounded-full px-6 py-2.5 text-xs font-semibold shadow-lg"
         >
           Tomar foto
         </button>
       )}
       {!ready && (
-        <div className="absolute inset-0 flex items-center justify-center text-xs text-white/60">Activando cámara...</div>
+        <div className="absolute inset-0 flex items-center justify-center text-xs text-white">Activando cámara...</div>
       )}
     </div>
   );

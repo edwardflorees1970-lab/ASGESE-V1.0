@@ -353,7 +353,7 @@ export function AppShell() {
           />
         )}
         {canViewModule("roles_permisos") && <Item to="/app/roles-permisos" label="Roles y permisos" icon={<UsersCheckIcon />} onClick={onItemClick} reloadOnClick={inFichaRoute} collapsed={collapsed} />}
-        {canViewModule("catalogos") && <Item to="/app/catalogos" label="Catalogos" icon={<FormIcon />} onClick={onItemClick} reloadOnClick={inFichaRoute} collapsed={collapsed} />}
+        {canViewModule("catalogos") && <Item to="/app/catalogos" label="Catálogos" icon={<FormIcon />} onClick={onItemClick} reloadOnClick={inFichaRoute} collapsed={collapsed} />}
       </nav>
 
       <div className="shrink-0 border-t border-slate-800 p-3">
@@ -388,11 +388,11 @@ export function AppShell() {
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
             {role === "admin" ? (
-              <button type="button" onClick={() => setModeConfirmOpen(true)} className={cls("badge-interactive agebre-environment-badge hidden items-center rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-[0.06em] sm:inline-flex", isTestMode ? "badge-amber" : "badge-green")}>
+              <button type="button" onClick={() => setModeConfirmOpen(true)} className={cls("badge-interactive agebre-environment-badge inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-[0.06em]", isTestMode ? "badge-amber" : "badge-green")}>
                 <span className="mr-1 h-1.5 w-1.5 rounded-full bg-current" />{isTestMode ? "TEST" : "PRODUCCIÓN"}
               </button>
             ) : (
-              <span className={cls("agebre-environment-badge hidden items-center rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-[0.06em] sm:inline-flex", isTestMode ? "badge-amber" : "badge-green")}>{isTestMode ? "TEST" : "PRODUCCIÓN"}</span>
+              <span className={cls("agebre-environment-badge inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-[0.06em]", isTestMode ? "badge-amber" : "badge-green")}>{isTestMode ? "TEST" : "PRODUCCIÓN"}</span>
             )}
             <button type="button" onClick={toggleTheme} className="agebre-shell-icon-button" aria-label={theme === "dark" ? "Activar tema claro" : "Activar tema oscuro"} data-tooltip={theme === "dark" ? "Tema claro" : "Tema oscuro"}>{theme === "dark" ? <SunIcon /> : <MoonIcon />}</button>
             <div className="relative" ref={paletteMenuRef}>

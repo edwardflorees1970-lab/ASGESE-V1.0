@@ -425,9 +425,11 @@ export function MonitoreoPage() {
                 <div className="monitoring-card-meta mt-4 flex flex-wrap items-center justify-between gap-2 border-b pb-4 text-[11px] text-[var(--app-muted)]">
                   <div className="flex min-w-0 items-center gap-2">
                     <CalendarIcon />
-                    <span className="truncate">Vence: <strong className="font-semibold text-[var(--app-text)]">{formatDate(m.fecha_fin)}</strong></span>
+                    <span className="truncate">
+                      <strong className="font-semibold text-[var(--app-text)]">{temporalLabel(m.fecha_fin)}</strong> · {formatDate(m.fecha_fin)}
+                    </span>
                   </div>
-                  <span className="monitoring-run-count inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 font-semibold" title={`${m.runCount} fichas run registradas por monitores`}>
+                  <span className="monitoring-run-count inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-1 font-semibold" title={`${m.runCount} fichas registradas por especialistas`}>
                     <ClipboardIcon />
                     <span className="truncate">{m.runCount} {m.runCount === 1 ? "ficha" : "fichas"}</span>
                   </span>

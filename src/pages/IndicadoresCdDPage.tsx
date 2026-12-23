@@ -558,13 +558,14 @@ export function IndicadoresCdDPage() {
     <div className="space-y-6 text-white">
       {toast && (
         <div
+          role={toast.type === "err" ? "alert" : "status"}
           className={cls(
-            "fixed left-1/2 top-6 z-50 w-[min(calc(100vw-2rem),28rem)] -translate-x-1/2 rounded-2xl border px-4 py-3 text-sm shadow-2xl backdrop-blur",
+            "fixed right-4 top-20 z-50 w-[min(calc(100vw-2rem),26rem)] rounded-2xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur",
             toast.type === "err"
-              ? "border-red-500/40 bg-red-500/20 text-red-100"
+              ? "border-red-500/40 bg-[var(--app-surface)] text-[var(--app-danger)]"
               : toast.type === "ok"
-              ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-100"
-              : "border-white/15 bg-zinc-900/80 text-white/90"
+              ? "border-emerald-500/40 bg-[var(--app-surface)] text-[var(--app-success)]"
+              : "border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-text)]"
           )}
         >
           {toast.msg}
@@ -789,8 +790,14 @@ export function IndicadoresCdDPage() {
                           <div className="min-w-0">
                             <div className="truncate text-sm font-semibold text-slate-200">{row.nombre}</div>
                           <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-500">
-                            {row.codigo} | cierre {shortDate(row.fecha_fin)}
-                            {dte !== null ? ` | ${dte} dia(s)` : ""}
+                            {row.codigo} · cierre {shortDate(row.fecha_fin)}
+                            {dte !== null
+                              ? dte < 0
+                                ? ` · venció hace ${Math.abs(dte)} día(s)`
+                                : dte === 0
+                                  ? " · vence hoy"
+                                  : ` · vence en ${dte} día(s)`
+                              : ""}
                           </div>
                         </div>
                           <div>

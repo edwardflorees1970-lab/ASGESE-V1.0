@@ -175,9 +175,21 @@ export function FirmaPublicaPage() {
           {info.institucion && <div>Código IE: {info.institucion}</div>}
         </div>
 
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5 text-center text-[11px] font-semibold">
+          <div className={dni.length === 8 ? "text-emerald-400" : "text-white/55"}>
+            {dni.length === 8 ? "✓" : "1."} DNI
+          </div>
+          <div className={fotoDataUrl ? "text-emerald-400" : "text-white/55"}>
+            {fotoDataUrl ? "✓" : "2."} Foto
+          </div>
+          <div className={dataUrl ? "text-emerald-400" : "text-white/55"}>
+            {dataUrl ? "✓" : "3."} Firma
+          </div>
+        </div>
+
         <div className="mt-4 rounded-xl border border-white/10 bg-white/5 p-3">
           <label htmlFor="firma-dni" className="text-xs font-semibold uppercase tracking-wide text-white/50">
-            Confirma tu DNI
+            1. Confirma tu DNI
           </label>
           <p className="mt-1 text-[11px] text-white/45">Para verificar que quien firma es realmente {SIGNER_LABEL[info.signer ?? ""]?.toLowerCase()}.</p>
           <input
@@ -187,9 +199,15 @@ export function FirmaPublicaPage() {
             maxLength={8}
             value={dni}
             onChange={(e) => setDni(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            placeholder="8 dígitos"
+            placeholder="Ingresa los 8 dígitos de tu DNI"
             className="mt-2 h-11 w-full rounded-lg border border-white/10 bg-white/5 px-3 text-sm text-white outline-none focus:border-[var(--app-accent)]"
           />
+          {dni.length > 0 && dni.length < 8 && (
+            <p className="mt-1 text-[11px] text-amber-300">Faltan {8 - dni.length} dígitos para completar el DNI.</p>
+          )}
+          {dni.length === 8 && (
+            <p className="mt-1 text-[11px] font-semibold text-emerald-400">✓ DNI completo</p>
+          )}
         </div>
 
         <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
@@ -202,7 +220,7 @@ export function FirmaPublicaPage() {
                 <button
                   type="button"
                   onClick={() => setFotoDataUrl(null)}
-                  className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/70 hover:bg-white/5"
+                  className="min-h-[44px] rounded-lg border border-white/15 px-3.5 py-2 text-xs font-semibold text-white/80 hover:bg-white/10"
                 >
                   Repetir foto
                 </button>
@@ -227,10 +245,23 @@ export function FirmaPublicaPage() {
           type="button"
           onClick={handleSave}
           disabled={!canSave}
-          className="executive-primary-action mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+          className="executive-primary-action mt-4 min-h-[48px] w-full rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saving ? "Guardando..." : "Guardar firma"}
+          {saving ? "Guardando firma..." : "Guardar firma"}
         </button>
+        {!canSave && !saving && (
+          <p className="mt-2 text-center text-[11px] text-white/55">
+            Falta completar:{" "}
+            {[
+              dni.length !== 8 && "DNI de 8 dígitos",
+              !fotoDataUrl && "foto en vivo",
+              !dataUrl && "firma en el recuadro",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            .
+          </p>
+        )}
       </div>
     </Shell>
   );
