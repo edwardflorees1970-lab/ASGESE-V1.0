@@ -14,8 +14,14 @@ El módulo **Reportes BI** (`/app/reportes-analiticos`, permiso `reportes_analit
      - **`Visuales`:** galería de 6 íconos gráficos (*Barras H, Barras V, Apiladas, Dona, Línea, Área*), inspector de propiedades del visual activo (dimensión o pregunta de ficha, métrica, orden, Top N, ancho, etiquetas, mover `← / →`, duplicar y quitar) y selector de KPIs/Narrativa.
      - **`Campos`:** explorador jerárquico de **Indicadores (`Σ`)**, **Dimensiones (`⊞`)** y **Preguntas/Variables de fichas (`?`)** con inserción directa al lienzo en 1 clic.
      - **`Filtros`:** acordeón colapsable con vista previa del valor seleccionado por sección, fechas `Desde / Hasta` lado a lado con **validación en línea** y botón inferior con conteo en vivo (**`Ver N fichas`**).
-   - **Barra inferior de Hojas (Power BI / Excel):** 5 hojas especializadas (`Constructor BI`, `Tabla dinámica`, `Preguntas y variables`, `Tablero ejecutivo`, `Detalle operativo`).
-2. **Exportación e impresión oficial:**
+   - **Barra inferior de Hojas (Power BI / Excel):** 6 hojas especializadas (`Constructor BI`, `Informe de monitoreo`, `Tabla dinámica`, `Preguntas y variables`, `Tablero ejecutivo`, `Detalle operativo`).
+2. **Generador de Informe Técnico del Especialista (`Informe de monitoreo`):**
+   - Selectores rápidos de **Especialista / Responsable** (con atajo *"Filtrar solo mis avances"*), **Monitoreo** y **Ficha / Instrumento**.
+   - Encabezado formal editable (`N.° de Informe`, `Asunto`, `Destinatario`, `Especialista`, `Cargo / Área`).
+   - Consolidado real de **Avance general y Cumplimiento de meta** (integrado con `monitoreo_meta_avance`), **Resultados por Monitoreo**, **Resultados por Ficha**, **Cobertura territorial y mensual** y **Análisis con interpretación automática por pregunta** (*Logro alto / Avance moderado / Brecha prioritaria*).
+   - Sección editable de **Interpretación general, Logros, Dificultades y Recomendaciones** pre-redactada desde los datos reales + **Anexo opcional de IIEE monitoreadas**.
+   - Descarga directa en **PDF oficial A4 vertical** (con membrete `UGEL 06 — ASGESE`, barras vectoriales y bloque de firma), **Word editable (`.doc`)** y **Excel consolidado multi-hoja (`.xlsx`, 6 pestañas)**.
+3. **Exportación e impresión oficial:**
    - **Excel (`.xlsx`)** con tipado nativo (enteros, porcentajes, fechas) y autofiltro.
    - **CSV (`.csv`)** en UTF-8 con BOM.
    - **PDF oficial (`.pdf`)** en A4 horizontal con membrete `ASGESE · UGEL 06`, síntesis ejecutiva (*Smart Narrative*), criterios aplicados, KPIs seleccionados, tabla dinámica o detalle y paginación.
@@ -45,6 +51,8 @@ La migración `2026-08-01_analytics_reporting.sql` provee:
 - `src/components/reports/BiInspectorPanel.tsx`: panel derecho acoplable estilo Power BI (`Visuales`, `Campos`, `Filtros` en acordeón con validación inline) y Bottom Sheet móvil.
 - `src/components/reports/BiStudioView.tsx`: lienzo con cuadrícula de puntos, *Smart Narrative*, tarjetas seleccionables (dimensiones + preguntas/variables) y hoja dedicada `BiPivotSheetView` con mapa de calor.
 - `src/components/reports/QuestionResultsReportView.tsx`, `ExecutiveReportView.tsx`, `MonitorDetailReportView.tsx` y `ReportCharts.tsx`: hojas analíticas especializadas con soporte completo claro/oscuro.
+- `src/lib/specialistReportBuilder.ts` y `src/lib/specialistReportExport.ts`: motor de consolidación del informe del especialista (metas, monitoreos, fichas, cobertura, interpretación automática por ítem y redacción cualitativa editable) y exportadores PDF A4 vertical, Word `.doc` y Excel multi-hoja `.xlsx`.
+- `src/components/reports/SpecialistReportView.tsx`: vista interactiva de edición y descarga del Informe de Monitoreo del Especialista.
 - `src/lib/analyticsReportPdf.ts` y `src/lib/analyticsReportExport.ts`: exportación oficial a PDF, Excel y CSV.
 
 ---

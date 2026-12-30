@@ -24,7 +24,7 @@ import {
 } from "../../lib/biPivotEngine";
 
 export type BiInspectorTab = "visuals" | "fields" | "filters";
-export type BiSheetId = "studio" | "pivot" | "results" | "executive" | "monitor";
+export type BiSheetId = "studio" | "informe" | "pivot" | "results" | "executive" | "monitor";
 
 const MONTH_OPTIONS: ReportOption[] = [
   { value: "", label: "Todos los meses" },

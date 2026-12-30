@@ -3,9 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { DashboardIcon } from "../components/dashboard/DashboardWidgets";
 import { BiInspectorPanel, type BiInspectorTab, type BiSheetId } from "../components/reports/BiInspectorPanel";
 import { BiPivotSheetView, BiStudioView } from "../components/reports/BiStudioView";
+import { SpecialistReportView } from "../components/reports/SpecialistReportView";
 import { ExecutiveReportView } from "../components/reports/ExecutiveReportView";
 import { MonitorDetailReportView } from "../components/reports/MonitorDetailReportView";
 import { QuestionResultsReportView } from "../components/reports/QuestionResultsReportView";
+import { supabase } from "../lib/supabaseClient";
+import { canSeeAllRole, roleLabel } from "../lib/roles";
+import type { SpecialistMetaRow } from "../lib/specialistReportBuilder";
 import {
   EMPTY_REPORT_FILTERS,
   loadExecutiveReport,
@@ -64,8 +68,9 @@ const EMPTY_OPTIONS: ReportFilterOptions = {
 const PAGE_SIZE = 100;
 const CONSENT_SESSION_KEY = "asgese_bi_consent_v1";
 
-const SHEETS: Array<{ id: BiSheetId; label: string; icon: "trend" | "filter" | "target" | "activity" | "people" }> = [
+const SHEETS: Array<{ id: BiSheetId; label: string; icon: "trend" | "check" | "filter" | "target" | "activity" | "people" }> = [
   { id: "studio", label: "Constructor BI", icon: "trend" },
+  { id: "informe", label: "Informe de monitoreo", icon: "check" },
   { id: "pivot", label: "Tabla dinámica", icon: "filter" },
   { id: "results", label: "Preguntas y variables", icon: "target" },
   { id: "executive", label: "Tablero ejecutivo", icon: "activity" },
@@ -134,6 +139,7 @@ export function AnalyticsReportsPage() {
   const [filters, setFilters] = useState<AnalyticsReportFilters>({ ...EMPTY_REPORT_FILTERS });
   const [appliedFilters, setAppliedFilters] = useState<AnalyticsReportFilters>({ ...EMPTY_REPORT_FILTERS });
   const [options, setOptions] = useState<ReportFilterOptions>(EMPTY_OPTIONS);
+  const [metaRows, setMetaRows] = useState<SpecialistMetaRow[]>([]);
   const [generated, setGenerated] = useState<GeneratedReport | null>(null);
   const [page, setPage] = useState(0);
   const [loadingStep, setLoadingStep] = useState<string | null>(null);
@@ -154,6 +160,8 @@ export function AnalyticsReportsPage() {
   const optionQuestionId = filters.question_id;
 
   const userId = user?.id ?? profile?.id ?? null;
+  const canSeeAll = canSeeAllRole(profile?.role);
+  const userRoleDisplay = roleLabel(profile?.role);
   const userDisplayName = [profile?.nombres, profile?.apellido_paterno, profile?.apellido_materno]
     .filter(Boolean)
     .join(" ")
@@ -238,6 +246,33 @@ export function AnalyticsReportsPage() {
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [accessGranted, optionYear, optionMonth, optionMonitoreoId, optionTemplateId, optionQuestionId]);
 
+  useEffect(() => {
+    if (!accessGranted) return;
+    let alive = true;
+    void (async () => {
+      const { data, error: metaErr } = await supabase
+        .from("monitoreo_meta_avance")
+        .select("monitoreo_id, user_id, meta_fichas, subidas, finalizadas, excedentes");
+      if (!alive || metaErr || !data) return;
+      const monNameById = new Map(options.monitorings.map((m) => [m.value, m.label]));
+      setMetaRows(
+        (data as Array<Record<string, unknown>>).map((row) => {
+          const monId = String(row.monitoreo_id ?? "");
+          return {
+            monitoreo_id: monId,
+            monitoreo_name: monNameById.get(monId),
+            user_id: String(row.user_id ?? ""),
+            meta_fichas: Number(row.meta_fichas ?? 0),
+            subidas: Number(row.subidas ?? 0),
+            finalizadas: Number(row.finalizadas ?? 0),
+            excedentes: Number(row.excedentes ?? 0),
+          };
+        }),
+      );
+    })();
+    return () => { alive = false; };
+  }, [accessGranted, options.monitorings]);
+
   useEffect(() => () => requestRef.current?.abort(), []);
 
   const executeQuery = useCallback(async (
@@ -257,7 +292,7 @@ export function AnalyticsReportsPage() {
     setLoadingStep("1/3 · Consultando base de datos institucional...");
     setError(null);
     try {
-      const needsStudioDataset = sheet === "studio" || sheet === "pivot";
+      const needsStudioDataset = sheet === "studio" || sheet === "pivot" || sheet === "informe";
       if (needsStudioDataset) {
         const [detail, executive, questionRes] = await Promise.all([
           loadFullMonitorDetailReport(queryFilters, 20_000),
@@ -313,11 +348,12 @@ export function AnalyticsReportsPage() {
 
   const changeSheet = (nextSheet: BiSheetId) => {
     const alreadyHasStudioData =
-      (nextSheet === "studio" || nextSheet === "pivot") &&
+      (nextSheet === "studio" || nextSheet === "pivot" || nextSheet === "informe") &&
       generated?.mode === "studio" &&
       !hasPendingFilterChanges;
 
     setActiveSheet(nextSheet);
+    if (nextSheet === "informe") setInspectorOpen(false);
     if (alreadyHasStudioData) return;
 
     const nextFilters = nextSheet === "results" ? filters : { ...filters, question_id: "", response: "" };
@@ -668,7 +704,7 @@ export function AnalyticsReportsPage() {
             ? generated.data.kpis.run_count
             : null;
 
-  const isStudioSheet = activeSheet === "studio" || activeSheet === "pivot";
+  const isStudioSheet = activeSheet === "studio" || activeSheet === "pivot" || activeSheet === "informe";
 
   return (
     <div
@@ -757,6 +793,15 @@ export function AnalyticsReportsPage() {
 
               <button
                 type="button"
+                onClick={() => changeSheet("informe")}
+                className={`bi-toolbar-btn rounded-xl border px-2.5 py-2 text-xs font-bold transition ${activeSheet === "informe" ? "is-active" : ""}`}
+                title="Abrir generador de Informe Técnico de Monitoreo en PDF, Word y Excel"
+              >
+                Informe oficial
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setShowTemplatesModal(true)}
                 className="bi-toolbar-btn rounded-xl border px-2.5 py-2 text-xs font-semibold transition"
               >
@@ -796,6 +841,10 @@ export function AnalyticsReportsPage() {
                     <button type="button" role="menuitem" onClick={() => { setShowExportMenu(false); window.print(); }} className="bi-export-item flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold">
                       <span>Imprimir reporte A4</span>
                       <span className="text-[10px] bi-muted">Ctrl+P</span>
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setShowExportMenu(false); changeSheet("informe"); }} className="bi-export-item flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-bold">
+                      <span>Informe completo (PDF / Word / Excel)</span>
+                      <span className="text-[10px] bi-accent-text">DOC</span>
                     </button>
                     <div className="bi-divider my-1 border-t" />
                     <button type="button" role="menuitem" onClick={handleSaveTemplate} className="bi-export-item flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-semibold">
@@ -1013,6 +1062,29 @@ export function AnalyticsReportsPage() {
               onRemoveWidget={handleRemoveWidget}
               onOpenKpiConfig={() => openInspectorOn("visuals")}
               onOpenPivotSheet={() => changeSheet("pivot")}
+            />
+          )}
+
+          {activeSheet === "informe" && generated?.mode === "studio" && (
+            <SpecialistReportView
+              rows={effectiveStudioRows}
+              questions={studioQuestions}
+              metaRows={metaRows}
+              options={options}
+              filters={filters}
+              appliedFilters={appliedFilters}
+              loading={loading}
+              scopeSummary={activeFiltersSummary}
+              userId={userId}
+              userName={userDisplayName}
+              userRoleLabel={userRoleDisplay}
+              canSeeAll={canSeeAll}
+              onQuickFilterChange={(patch) => {
+                const nextFilters = { ...filters, ...patch };
+                setFilters(nextFilters);
+                void executeQuery("informe", nextFilters, 0);
+              }}
+              onNotify={notify}
             />
           )}
 
