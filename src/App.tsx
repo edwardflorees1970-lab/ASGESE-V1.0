@@ -43,9 +43,6 @@ const InstitucionesPage = lazy(() =>
 const GestionMonitoreosPage = lazy(() =>
   import("./pages/GestionMonitoreosPage").then((m) => ({ default: m.GestionMonitoreosPage }))
 );
-const IndicadoresCdDPage = lazy(() =>
-  import("./pages/IndicadoresCdDPage").then((m) => ({ default: m.IndicadoresCdDPage }))
-);
 const RolesPermisosPage = lazy(() => import("./pages/RolesPermisosPage").then((m) => ({ default: m.RolesPermisosPage })));
 const CatalogosPage = lazy(() => import("./pages/CatalogosPage").then((m) => ({ default: m.CatalogosPage })));
 
@@ -112,9 +109,7 @@ export default function App() {
               <Route path="gestion-monitoreos" element={<GestionMonitoreosPage />} />
             </Route>
 
-            <Route element={<ProtectedRoute requireModule="indicadores_cdd" />}>
-              <Route path="indicadores-cdd" element={<IndicadoresCdDPage />} />
-            </Route>
+            <Route path="indicadores-cdd" element={<Navigate to="/app" replace />} />
 
             {/* Administracion controlada por permisos de modulo */}
             <Route element={<ProtectedRoute requireModule="usuarios" />}><Route path="usuarios" element={<UsersPage />} /></Route>

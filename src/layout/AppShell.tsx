@@ -206,9 +206,7 @@ export function AppShell() {
         ? "Tablero Power BI"
       : location.pathname.includes("gestion-monitoreos")
         ? "Crear Monitoreo"
-        : location.pathname.includes("indicadores-cdd")
-          ? "Indicadores CdD"
-          : location.pathname.includes("asignaciones")
+        : location.pathname.includes("asignaciones")
               ? "Asignaciones"
               : location.pathname.includes("roles-permisos")
                 ? "Roles y permisos"
@@ -323,16 +321,6 @@ export function AppShell() {
           reloadOnClick={inFichaRoute}
           collapsed={collapsed}
         />}
-        {canViewModule("indicadores_cdd") && (
-          <Item
-            to="/app/indicadores-cdd"
-            label="Indicadores CdD"
-            icon={<SparkIcon />}
-            onClick={onItemClick}
-            reloadOnClick={inFichaRoute}
-            collapsed={collapsed}
-          />
-        )}
         {sectionLabel("Administración")}
         {canViewModule("instituciones") && <Item
           to="/app/instituciones"

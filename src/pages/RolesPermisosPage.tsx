@@ -40,7 +40,7 @@ export function RolesPermisosPage() {
     }
     const nextRoles = (roleRes.data ?? []) as Role[];
     setRoles(nextRoles);
-    setModules((moduleRes.data ?? []) as Module[]);
+    setModules(((moduleRes.data ?? []) as Module[]).filter((m) => m.code !== "indicadores_cdd"));
     setSelected((current) => current || nextRoles[0]?.code || "");
   };
 
