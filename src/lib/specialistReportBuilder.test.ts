@@ -235,4 +235,95 @@ describe("specialistReportBuilder", () => {
     expect(report.defaultNarrative.recomendaciones).toContain("APAFA");
     expect(report.defaultNarrative.recomendaciones).toContain("CONEI");
   });
+
+  it("calcula índice de cumplimiento por ficha/sección, Top fortalezas vs brechas y listado nominal de IIEE con alertas", () => {
+    const report = buildSpecialistReport({
+      rows: ROWS,
+      questions: [
+        ...QUESTIONS,
+        {
+          question_id: "q3",
+          question_text: "Existen materiales guardados en almacén que ya deberían estar en uso",
+          question_type: "yes_no",
+          question_order: 3,
+          axis: "respuesta",
+          total: 10,
+          distribution: [
+            { label: "SI", value: 6, percentage: 60 },
+            { label: "NO", value: 4, percentage: 40 },
+          ],
+        },
+      ],
+      questionMeta: {
+        q1: {
+          questionId: "q1",
+          templateId: "t1",
+          templateName: "Ficha Condiciones Operativas y Jornada Laboral",
+          sectionId: "s1",
+          sectionTitle: "II. Recepción y Uso de Materiales",
+          sectionOrder: 2,
+          questionOrder: 1,
+          globalOrder: 10,
+        },
+        q2: {
+          questionId: "q2",
+          templateId: "t1",
+          templateName: "Ficha Condiciones Operativas y Jornada Laboral",
+          sectionId: "s2",
+          sectionTitle: "I. Instrumentos de Gestión y APAFA",
+          sectionOrder: 1,
+          questionOrder: 1,
+          globalOrder: 1,
+        },
+        q3: {
+          questionId: "q3",
+          templateId: "t1",
+          templateName: "Ficha Condiciones Operativas y Jornada Laboral",
+          sectionId: "s1",
+          sectionTitle: "II. Recepción y Uso de Materiales",
+          sectionOrder: 2,
+          questionOrder: 2,
+          globalOrder: 11,
+        },
+      },
+      alertAnswers: [
+        { run_id: "r1", question_id: "q2", response_value: "NO" },
+        { run_id: "r1", question_id: "q3", response_value: "SI" },
+        { run_id: "r2", question_id: "q2", response_value: "NO" },
+      ],
+    });
+
+    // Cumplimiento promedio: (90 + 30 + 40) / 3 = 53.3%
+    expect(report.contentAnalysis.overallCompliancePct).toBe(53.3);
+    expect(report.contentAnalysis.hasRealSections).toBe(true);
+    expect(report.contentAnalysis.bySection).toHaveLength(2);
+    // Ordenado por sectionOrder (s2=1 primero, s1=2 segundo)
+    expect(report.contentAnalysis.bySection[0].sectionTitle).toBe("I. Instrumentos de Gestión y APAFA");
+    expect(report.contentAnalysis.bySection[0].complianceAvgPct).toBe(30);
+    expect(report.contentAnalysis.bySection[1].sectionTitle).toBe("II. Recepción y Uso de Materiales");
+    expect(report.contentAnalysis.bySection[1].complianceAvgPct).toBe(65);
+
+    expect(report.contentAnalysis.topStrengths).toHaveLength(1);
+    expect(report.contentAnalysis.topGaps).toHaveLength(2);
+
+    // IE r1 tiene 2 alertas críticas (q2=NO y q3=SI), IE r2 tiene 1 alerta crítica (q2=NO)
+    expect(report.contentAnalysis.institutionAlerts).toHaveLength(2);
+    expect(report.contentAnalysis.institutionAlerts[0]).toMatchObject({
+      runId: "r1",
+      institucionName: "IE 101",
+      criticalCount: 2,
+      totalAlerts: 2,
+    });
+    expect(report.contentAnalysis.institutionAlerts[1]).toMatchObject({
+      runId: "r2",
+      institucionName: "IE 102",
+      criticalCount: 1,
+    });
+    expect(report.summary.runsWithCriticalAlerts).toBe(2);
+    expect(report.contentAnalysis.territorialAlerts.byDistrict[0]).toMatchObject({
+      label: "ATE",
+      runsWithCritical: 2,
+      totalCriticalAlerts: 3,
+    });
+  });
 });

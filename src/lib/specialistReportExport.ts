@@ -3,19 +3,23 @@ import logoUgelUrl from "../assets/logo_ugel.png";
 import type {
   CoverageSummaryRow,
   EditableNarrativeDraft,
+  SectionComplianceRow,
   SpecialistMonitoringReport,
   SpecialistReportMetadata,
+  TerritorialAlertRow,
 } from "./specialistReportBuilder";
 
 const numFmt = new Intl.NumberFormat("es-PE");
 const pctFmt = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const dateShortFmt = new Intl.DateTimeFormat("es-PE", { day: "2-digit", month: "2-digit", year: "numeric" });
+const ROMANS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
 
 export type SpecialistExportOptions = {
   report: SpecialistMonitoringReport;
   metadata: SpecialistReportMetadata;
   narrative: EditableNarrativeDraft;
   includeQuestions: boolean;
+  includeInstitutionAlerts?: boolean;
   includeAnnex: boolean;
 };
 
@@ -78,7 +82,8 @@ async function loadImageAsset(assetUrl: string, fallbackRatio: number): Promise<
     });
     const ratio = await new Promise<number>((resolve) => {
       const img = new Image();
-      img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : fallbackRatio);
+      img.onload = () =>
+        resolve(img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : fallbackRatio);
       img.onerror = () => resolve(fallbackRatio);
       img.src = dataUrl;
     });
@@ -97,18 +102,35 @@ function buildBaseFilename(metadata: SpecialistReportMetadata): string {
   const date = metadata.generatedAt.toISOString().slice(0, 10);
   const cleanNumber = metadata.reportNumber.replace(/_+/g, "").trim();
   const hasRealNumber = /\d{1,4}\s*-\s*20\d{2}/.test(cleanNumber);
-  const baseLabel = hasRealNumber
-    ? cleanNumber
-    : `informe_${metadata.specialistName || metadata.reportTitle}`;
+  const baseLabel = hasRealNumber ? cleanNumber : `informe_${metadata.specialistName || metadata.reportTitle}`;
   const slug = safeFilename(baseLabel) || "informe_monitoreo";
   return `asgese_${slug}_${date}`;
+}
+
+function makeRomanCounter() {
+  let idx = 0;
+  return () => ROMANS[idx++] ?? String(idx);
+}
+
+function complianceRgb(pct: number | null): [number, number, number] {
+  if (pct === null) return [148, 163, 184];
+  if (pct >= 80) return [11, 150, 98];
+  if (pct >= 50) return [217, 119, 6];
+  return [220, 38, 38];
 }
 
 /* ============================================================================
    1. EXPORTACIÓN PDF OFICIAL COMPLETO (A4 VERTICAL — INFORME TÉCNICO UGEL 06)
    ============================================================================ */
 export async function exportSpecialistReportPdf(options: SpecialistExportOptions): Promise<void> {
-  const { report, metadata, narrative, includeQuestions, includeAnnex } = options;
+  const {
+    report,
+    metadata,
+    narrative,
+    includeQuestions,
+    includeInstitutionAlerts = true,
+    includeAnnex,
+  } = options;
   const [{ jsPDF }, { default: autoTable }, escudoAsset, ugelAsset] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -124,6 +146,7 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
   const generatedStr = metadata.generatedAt.toLocaleString("es-PE");
   const cleanReportNumber = metadata.reportNumber.trim();
   const footerDocLabel = cleanReportNumber || "Informe Técnico ASGESE";
+  const nextRoman = makeRomanCounter();
 
   const getLastY = () => (doc as typeof doc & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 36;
 
@@ -199,12 +222,7 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7);
     doc.setTextColor(90, 106, 122);
-    doc.text(
-      `${footerDocLabel} · ${metadata.specialistName}`,
-      M,
-      pageH - 7,
-      { maxWidth: contentW - 28 },
-    );
+    doc.text(`${footerDocLabel} · ${metadata.specialistName}`, M, pageH - 7, { maxWidth: contentW - 28 });
   };
 
   let cursorY = 32;
@@ -223,7 +241,7 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     doc.setFillColor(24, 95, 165);
     doc.rect(M, cursorY, 2.2, 7.5, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
+    doc.setFontSize(9.3);
     doc.setTextColor(15, 42, 76);
     doc.text(`${numeral}. ${title}`, M + 5, cursorY + 5.1);
     cursorY += 10.5;
@@ -266,11 +284,9 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
       doc.setTextColor(30, 41, 59);
       doc.text(cleanLabel, M, cursorY + 3.2);
 
-      // Fondo barra
       doc.setFillColor(232, 238, 245);
       doc.roundedRect(M + labelW, cursorY, barMaxW, 4.2, 1, 1, "F");
 
-      // Tramo finalizadas (verde) + en proceso (ámbar)
       const totalBarW = Math.max(1.5, (item.total / maxVal) * barMaxW);
       const finBarW = item.total > 0 ? (item.finalizadas / item.total) * totalBarW : 0;
       if (finBarW > 0) {
@@ -295,19 +311,68 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     cursorY += 3;
   };
 
+  const drawSectionComplianceBars = (title: string, sections: SectionComplianceRow[]) => {
+    if (!sections.length) return;
+    ensureSpace(12 + Math.min(sections.length, 6) * 6.5);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.2);
+    doc.setTextColor(30, 58, 95);
+    doc.text(title, M, cursorY);
+    cursorY += 4.5;
+
+    const labelW = 66;
+    const barMaxW = contentW - labelW - 44;
+
+    for (const sec of sections) {
+      ensureSpace(7.5);
+      const cleanLabel = sec.sectionTitle.length > 39 ? `${sec.sectionTitle.slice(0, 38)}…` : sec.sectionTitle;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(7.1);
+      doc.setTextColor(30, 41, 59);
+      doc.text(cleanLabel, M, cursorY + 3.2);
+
+      doc.setFillColor(232, 238, 245);
+      doc.roundedRect(M + labelW, cursorY, barMaxW, 4.2, 1, 1, "F");
+
+      const pct = sec.complianceAvgPct ?? 0;
+      const fillW = Math.max(sec.complianceAvgPct !== null ? 1.5 : 0, (Math.min(100, pct) / 100) * barMaxW);
+      const [r, g, b] = complianceRgb(sec.complianceAvgPct);
+      if (fillW > 0) {
+        doc.setFillColor(r, g, b);
+        doc.roundedRect(M + labelW, cursorY, fillW, 4.2, 1, 1, "F");
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(7);
+      doc.setTextColor(15, 23, 42);
+      const rightText =
+        sec.complianceAvgPct !== null
+          ? `${pctFmt.format(sec.complianceAvgPct)}% (${sec.favorableCount}L / ${sec.criticalCount}B)`
+          : `Contextual (${sec.totalQuestions})`;
+      doc.text(rightText, M + labelW + barMaxW + 2.5, cursorY + 3.2);
+      cursorY += 6.2;
+    }
+    cursorY += 3;
+  };
+
   // Dibujar encabezado de página 1
   drawHeaderFooter();
 
   // Título y tabla de cabecera formal del informe
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
+  doc.setFontSize(11.8);
   doc.setTextColor(12, 34, 66);
-  doc.text(metadata.reportTitle.toUpperCase() || "INFORME DE RESULTADOS DE SUPERVISIÓN ASGESE", pageW / 2, cursorY, { align: "center", maxWidth: contentW });
+  doc.text(metadata.reportTitle.toUpperCase() || "INFORME DE RESULTADOS DE SUPERVISIÓN ASGESE", pageW / 2, cursorY, {
+    align: "center",
+    maxWidth: contentW,
+  });
   cursorY += 5.5;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.setTextColor(24, 95, 165);
-  doc.text(cleanReportNumber || `INFORME N.° ______ -${metadata.generatedAt.getFullYear()}-UGEL.06/ASGESE`, pageW / 2, cursorY, { align: "center" });
+  doc.text(cleanReportNumber || `INFORME N.° ______ -${metadata.generatedAt.getFullYear()}-UGEL.06/ASGESE`, pageW / 2, cursorY, {
+    align: "center",
+  });
   cursorY += 5;
 
   autoTable(doc, {
@@ -330,9 +395,9 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
   });
   cursorY = getLastY() + 6;
 
-  // I. Resumen Ejecutivo y Avance contra Meta
-  drawSectionHeading("I", "RESUMEN EJECUTIVO Y AVANCE GENERAL");
-  const kpiHead = ["Fichas aplicadas", "Finalizadas", "En proceso", "% Cierre", "IIEE cubiertas"];
+  // I. Resumen Ejecutivo, Avance Operativo e Índice de Cumplimiento
+  drawSectionHeading(nextRoman(), "RESUMEN EJECUTIVO, AVANCE OPERATIVO E ÍNDICE DE RESULTADOS");
+  const kpiHead = ["Fichas", "Finalizadas", "En proc.", "% Cierre", "IIEE"];
   const kpiBody = [
     numFmt.format(report.summary.totalRuns),
     numFmt.format(report.summary.finalizedRuns),
@@ -341,8 +406,12 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     numFmt.format(report.summary.uniqueInstitutions),
   ];
   if (report.summary.goalTotal !== null && report.summary.goalProgressPct !== null) {
-    kpiHead.push("Meta asignada", "% Meta");
+    kpiHead.push("Meta", "% Meta");
     kpiBody.push(numFmt.format(report.summary.goalTotal), `${pctFmt.format(report.summary.goalProgressPct)}%`);
+  }
+  if (report.contentAnalysis.overallCompliancePct !== null) {
+    kpiHead.push("% Cumpl. ficha");
+    kpiBody.push(`${pctFmt.format(report.contentAnalysis.overallCompliancePct)}%`);
   }
 
   autoTable(doc, {
@@ -350,10 +419,10 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     head: [kpiHead],
     body: [kpiBody],
     theme: "grid",
-    styles: { fontSize: 8.5, halign: "center", cellPadding: 2.6, fontStyle: "bold" },
-    headStyles: { fillColor: [20, 52, 84], textColor: 255, fontSize: 7.6 },
-    margin: { left: M, right: M, top: 29, bottom: 16 },
+    styles: { fontSize: 8.2, halign: "center", cellPadding: 2.3, fontStyle: "bold" },
+    headStyles: { fillColor: [20, 52, 84], textColor: 255, fontSize: 7.3 },
     rowPageBreak: "avoid",
+    margin: { left: M, right: M, top: 29, bottom: 16 },
     didDrawPage: drawHeaderFooter,
   });
   cursorY = getLastY() + 5;
@@ -361,7 +430,7 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
 
   // II. Resultados por Monitoreo
   if (report.byMonitoring.length > 0) {
-    drawSectionHeading("II", "RESULTADOS POR MONITOREO");
+    drawSectionHeading(nextRoman(), "RESULTADOS POR MONITOREO");
     autoTable(doc, {
       startY: cursorY,
       head: [["Monitoreo", "Periodo", "Total", "Final.", "Proc.", "% Cierre", "IIEE", "Meta", "% Meta"]],
@@ -395,30 +464,117 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     cursorY = getLastY() + 6;
   }
 
-  // III. Resultados por Ficha / Instrumento
-  if (report.byTemplate.length > 0) {
-    drawSectionHeading("III", "RESULTADOS POR FICHA / INSTRUMENTO");
+  // III. Resultados Operativos y de Contenido por Ficha / Bloque Temático
+  const compByTemplate = new Map(report.contentAnalysis.byTemplateContent.map((t) => [t.templateName, t.complianceAvgPct]));
+  if (report.byTemplate.length > 0 || report.contentAnalysis.byTemplateContent.length > 0) {
+    drawSectionHeading(nextRoman(), "RESULTADOS OPERATIVOS Y DESEMPEÑO POR FICHA Y BLOQUE TEMÁTICO");
+    if (report.byTemplate.length > 0) {
+      autoTable(doc, {
+        startY: cursorY,
+        head: [["Instrumento / Ficha", "Monitoreo", "Total", "Final.", "Proc.", "% Cierre", "IIEE", "% Cumpl."]],
+        body: report.byTemplate.map((row) => {
+          const comp = compByTemplate.get(row.ficha) ?? null;
+          return [
+            row.ficha,
+            row.monitoreo,
+            numFmt.format(row.total),
+            numFmt.format(row.finalizadas),
+            numFmt.format(row.enProceso),
+            `${pctFmt.format(row.cierrePct)}%`,
+            numFmt.format(row.instituciones),
+            comp !== null ? `${pctFmt.format(comp)}%` : "—",
+          ];
+        }),
+        theme: "striped",
+        styles: { fontSize: 7.1, cellPadding: 1.8, overflow: "linebreak" },
+        headStyles: { fillColor: [20, 52, 84], textColor: 255, fontStyle: "bold" },
+        columnStyles: {
+          2: { halign: "right" },
+          3: { halign: "right" },
+          4: { halign: "right" },
+          5: { halign: "right", fontStyle: "bold" },
+          6: { halign: "right" },
+          7: { halign: "right", fontStyle: "bold" },
+        },
+        rowPageBreak: "avoid",
+        margin: { left: M, right: M, top: 29, bottom: 16 },
+        didDrawPage: drawHeaderFooter,
+      });
+      cursorY = getLastY() + 5;
+    }
+
+    // Por cada ficha: barras de cumplimiento por sección + Top 5 fortalezas vs brechas
+    for (const tpl of report.contentAnalysis.byTemplateContent) {
+      const tplLabel =
+        report.contentAnalysis.byTemplateContent.length > 1
+          ? `Cumplimiento por sección — ${tpl.templateName.slice(0, 68)}${tpl.templateName.length > 68 ? "…" : ""} (L=Logro, B=Brecha)`
+          : "Cumplimiento promedio por bloque / sección de la ficha (L=Logro/Sin alerta · B=Brecha/Alerta)";
+      drawSectionComplianceBars(tplLabel, tpl.sections);
+
+      const maxRows = Math.max(tpl.topStrengths.length, tpl.topGaps.length);
+      if (maxRows > 0) {
+        const pairBody = Array.from({ length: maxRows }, (_, idx) => {
+          const s = tpl.topStrengths[idx];
+          const g = tpl.topGaps[idx];
+          return [
+            s ? `N.° ${s.seq} (${pctFmt.format(s.favorablePct ?? 0)}%): ${s.questionText}` : "—",
+            g ? `N.° ${g.seq} (${pctFmt.format(g.favorablePct ?? 0)}%): ${g.questionText}` : "—",
+          ];
+        });
+        autoTable(doc, {
+          startY: cursorY,
+          head: [["Top 5 Fortalezas verificadas (% cumplimiento favorable)", "Top 5 Brechas / Alertas prioritarias (% cumplimiento favorable)"]],
+          body: pairBody,
+          theme: "grid",
+          styles: { fontSize: 6.9, cellPadding: 1.8, overflow: "linebreak", valign: "top" },
+          headStyles: { fillColor: [20, 52, 84], textColor: 255, fontStyle: "bold" },
+          columnStyles: {
+            0: { cellWidth: contentW / 2, fillColor: [240, 253, 244] },
+            1: { cellWidth: contentW / 2, fillColor: [254, 242, 242] },
+          },
+          rowPageBreak: "avoid",
+          margin: { left: M, right: M, top: 29, bottom: 16 },
+          didDrawPage: drawHeaderFooter,
+        });
+        cursorY = getLastY() + 6;
+      }
+    }
+  }
+
+  // IV. Cobertura Territorial y Concentración de Observaciones
+  drawSectionHeading(nextRoman(), "COBERTURA TERRITORIAL Y CONCENTRACIÓN DE OBSERVACIONES");
+  drawVectorBars("Distribución por Distrito (Verde: Finalizadas · Ámbar: En proceso)", report.byDistrict, 8);
+  drawVectorBars("Distribución por Nivel Educativo", report.byLevel, 6);
+
+  if (report.contentAnalysis.institutionAlerts.length > 0 && report.contentAnalysis.territorialAlerts.byDistrict.length > 0) {
+    ensureSpace(14);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.1);
+    doc.setTextColor(30, 58, 95);
+    doc.text("Concentración de observaciones críticas por Distrito", M, cursorY);
+    cursorY += 3.5;
     autoTable(doc, {
       startY: cursorY,
-      head: [["Instrumento / Ficha", "Monitoreo", "Total", "Finalizadas", "En proceso", "% Cierre", "IIEE"]],
-      body: report.byTemplate.map((row) => [
-        row.ficha,
-        row.monitoreo,
-        numFmt.format(row.total),
-        numFmt.format(row.finalizadas),
-        numFmt.format(row.enProceso),
-        `${pctFmt.format(row.cierrePct)}%`,
-        numFmt.format(row.instituciones),
+      head: [["Distrito", "Fichas", "Con alerta crít.", "% Con alerta", "Obs. críticas", "Obs. moderadas", "Prom. obs./IE"]],
+      body: report.contentAnalysis.territorialAlerts.byDistrict.map((row) => [
+        row.label,
+        numFmt.format(row.totalRuns),
+        numFmt.format(row.runsWithCritical),
+        `${pctFmt.format(row.pctWithCritical)}%`,
+        numFmt.format(row.totalCriticalAlerts),
+        numFmt.format(row.totalModerateAlerts),
+        pctFmt.format(row.avgAlertsPerRun),
       ]),
       theme: "striped",
-      styles: { fontSize: 7.3, cellPadding: 1.9, overflow: "linebreak" },
-      headStyles: { fillColor: [20, 52, 84], textColor: 255, fontStyle: "bold" },
+      styles: { fontSize: 7.1, cellPadding: 1.7 },
+      headStyles: { fillColor: [20, 52, 84], textColor: 255 },
       columnStyles: {
-        2: { halign: "right" },
+        1: { halign: "right" },
+        2: { halign: "right", fontStyle: "bold" },
         3: { halign: "right" },
         4: { halign: "right" },
-        5: { halign: "right", fontStyle: "bold" },
-        6: { halign: "right" },
+        5: { halign: "right" },
+        6: { halign: "right", fontStyle: "bold" },
       },
       rowPageBreak: "avoid",
       margin: { left: M, right: M, top: 29, bottom: 16 },
@@ -427,10 +583,6 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     cursorY = getLastY() + 6;
   }
 
-  // IV. Cobertura Territorial y Evolución
-  drawSectionHeading("IV", "COBERTURA TERRITORIAL Y EVOLUCIÓN OPERATIVA");
-  drawVectorBars("Distribución por Distrito (Verde: Finalizadas · Ámbar: En proceso)", report.byDistrict, 8);
-  drawVectorBars("Distribución por Nivel Educativo", report.byLevel, 6);
   if (report.byRei.length > 0) {
     autoTable(doc, {
       startY: cursorY,
@@ -462,20 +614,20 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     cursorY = getLastY() + 6;
   }
 
-  // V. Resultados por Preguntas e Interpretación
+  // V. Resultados por Preguntas e Interpretación (ordenados por sección real de la ficha)
   if (includeQuestions && report.questionInsights.length > 0) {
-    drawSectionHeading("V", "ANÁLISIS E INTERPRETACIÓN DE RESULTADOS POR PREGUNTA");
+    drawSectionHeading(nextRoman(), "ANÁLISIS E INTERPRETACIÓN DE RESULTADOS POR PREGUNTA");
     autoTable(doc, {
       startY: cursorY,
       head: [["N.°", "Pregunta / Aspecto supervisado", "Respuestas y Porcentajes", "Evaluación e Interpretación"]],
       body: report.questionInsights.map((q, idx) => [
         `${idx + 1}`,
-        `${q.questionText}\n[${isGenericAxis(q.axis) ? "" : `${q.axis} · `}Base: ${numFmt.format(q.totalResponses)} resp.]`,
+        `${q.questionText}\n[${q.sectionTitle}${isGenericAxis(q.axis) ? "" : ` · ${q.axis}`} · Base: ${numFmt.format(q.totalResponses)} resp.]`,
         q.distribution.map((d) => `${d.label}: ${numFmt.format(d.value)} (${pctFmt.format(d.percentage)}%)`).join("\n"),
         `${q.assessmentLabel.toUpperCase()}\n${q.interpretation}`,
       ]),
       theme: "grid",
-      styles: { fontSize: 6.9, cellPadding: 1.8, overflow: "linebreak", valign: "top" },
+      styles: { fontSize: 6.8, cellPadding: 1.8, overflow: "linebreak", valign: "top" },
       headStyles: { fillColor: [20, 52, 84], textColor: 255, fontStyle: "bold" },
       columnStyles: {
         0: { cellWidth: 10, halign: "center", fontStyle: "bold" },
@@ -498,8 +650,63 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
     cursorY = getLastY() + 6;
   }
 
-  // VI. Logros, Dificultades y Recomendaciones
-  drawSectionHeading(includeQuestions && report.questionInsights.length > 0 ? "VI" : "V", "LOGROS, DIFICULTADES Y RECOMENDACIONES");
+  // VI. IIEE Focalizadas con Observaciones Prioritarias
+  if (includeInstitutionAlerts && report.contentAnalysis.institutionAlerts.length > 0) {
+    const alertList = report.contentAnalysis.institutionAlerts;
+    drawSectionHeading(
+      nextRoman(),
+      `IIEE FOCALIZADAS CON OBSERVACIONES PARA SEGUIMIENTO (${numFmt.format(alertList.length)})`,
+    );
+    drawParagraph(
+      `Se priorizan las instituciones educativas según la cantidad de observaciones críticas y moderadas detectadas en la ficha (el libro Excel incluye el desglose completo por cada ítem).`,
+      7.4,
+    );
+    autoTable(doc, {
+      startY: cursorY,
+      head: [["N.°", "Cód. Mod.", "Institución Educativa", "Distrito / REI", "Crít.", "Mod.", "Observaciones prioritarias"]],
+      body: alertList.map((ie, idx) => {
+        const preview = ie.alerts
+          .slice(0, 4)
+          .map((a) => `• N.° ${a.seq}: ${a.questionText.length > 68 ? `${a.questionText.slice(0, 67)}…` : a.questionText}`)
+          .join("\n");
+        const extra = ie.alerts.length > 4 ? `\n(+ ${ie.alerts.length - 4} observación(es) adicional(es))` : "";
+        return [
+          String(idx + 1),
+          ie.codigoModular,
+          `${ie.institucionName}\n(${ie.nivel})`,
+          `${ie.distrito}\nREI ${ie.rei}`,
+          String(ie.criticalCount),
+          String(ie.moderateCount),
+          `${preview}${extra}`,
+        ];
+      }),
+      theme: "grid",
+      styles: { fontSize: 6.5, cellPadding: 1.5, overflow: "linebreak", valign: "top" },
+      headStyles: { fillColor: [20, 52, 84], textColor: 255, fontStyle: "bold" },
+      columnStyles: {
+        0: { cellWidth: 8, halign: "center" },
+        1: { cellWidth: 15 },
+        2: { cellWidth: 38 },
+        3: { cellWidth: 22 },
+        4: { cellWidth: 10, halign: "center", fontStyle: "bold" },
+        5: { cellWidth: 10, halign: "center" },
+        6: { cellWidth: contentW - 103 },
+      },
+      didParseCell: (hookData) => {
+        if (hookData.section === "body" && hookData.column.index === 4) {
+          const ie = alertList[hookData.row.index];
+          if (ie && ie.criticalCount > 0) hookData.cell.styles.fillColor = [254, 242, 242];
+        }
+      },
+      rowPageBreak: "avoid",
+      margin: { left: M, right: M, top: 29, bottom: 16 },
+      didDrawPage: drawHeaderFooter,
+    });
+    cursorY = getLastY() + 6;
+  }
+
+  // VII. Logros, Dificultades y Recomendaciones
+  drawSectionHeading(nextRoman(), "LOGROS, DIFICULTADES Y RECOMENDACIONES");
 
   const drawSubBlock = (subTitle: string, bodyText: string) => {
     ensureSpace(14);
@@ -515,10 +722,9 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
   drawSubBlock("Dificultades y brechas identificadas", narrative.dificultades);
   drawSubBlock("Recomendaciones y acciones de mejora", narrative.recomendaciones);
 
-  // VII. Anexo — IIEE monitoreadas
+  // VIII. Anexo — IIEE monitoreadas
   if (includeAnnex && report.detailRows.length > 0) {
-    const numeral = includeQuestions && report.questionInsights.length > 0 ? "VII" : "VI";
-    drawSectionHeading(numeral, `ANEXO: RELACIÓN DE INSTITUCIONES EDUCATIVAS MONITOREADAS (${numFmt.format(report.detailRows.length)})`);
+    drawSectionHeading(nextRoman(), `ANEXO: RELACIÓN DE INSTITUCIONES EDUCATIVAS MONITOREADAS (${numFmt.format(report.detailRows.length)})`);
     const singleTemplate = report.byTemplate.length === 1 ? report.byTemplate[0].ficha : null;
     if (singleTemplate) {
       drawParagraph(`Instrumento aplicado en los registros del anexo: ${singleTemplate}`, 7.2);
@@ -606,8 +812,16 @@ export async function exportSpecialistReportPdf(options: SpecialistExportOptions
    2. EXPORTACIÓN WORD EDITABLE (.DOC — COMPATIBLE 100% MICROSOFT WORD)
    ============================================================================ */
 export function exportSpecialistReportWord(options: SpecialistExportOptions): void {
-  const { report, metadata, narrative, includeQuestions, includeAnnex } = options;
+  const {
+    report,
+    metadata,
+    narrative,
+    includeQuestions,
+    includeInstitutionAlerts = true,
+    includeAnnex,
+  } = options;
   const generatedStr = metadata.generatedAt.toLocaleString("es-PE");
+  const nextRoman = makeRomanCounter();
 
   const coverageTable = (title: string, rows: CoverageSummaryRow[], colLabel: string) => {
     if (!rows.length) return "";
@@ -643,10 +857,113 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
     `;
   };
 
+  const territorialAlertsHtml = (title: string, rows: TerritorialAlertRow[], colLabel: string) => {
+    if (!rows.length) return "";
+    return `
+      <h3>${escapeHtml(title)}</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>${escapeHtml(colLabel)}</th>
+            <th class="num">Fichas</th>
+            <th class="num">Con alerta crít.</th>
+            <th class="num">% Con alerta</th>
+            <th class="num">Obs. críticas</th>
+            <th class="num">Obs. moderadas</th>
+            <th class="num">Prom. obs./IE</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows
+            .map(
+              (r) => `
+            <tr>
+              <td>${escapeHtml(r.label)}</td>
+              <td class="num">${numFmt.format(r.totalRuns)}</td>
+              <td class="num"><strong>${numFmt.format(r.runsWithCritical)}</strong></td>
+              <td class="num">${pctFmt.format(r.pctWithCritical)}%</td>
+              <td class="num">${numFmt.format(r.totalCriticalAlerts)}</td>
+              <td class="num">${numFmt.format(r.totalModerateAlerts)}</td>
+              <td class="num"><strong>${pctFmt.format(r.avgAlertsPerRun)}</strong></td>
+            </tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table>
+    `;
+  };
+
+  const compByTemplate = new Map(report.contentAnalysis.byTemplateContent.map((t) => [t.templateName, t.complianceAvgPct]));
+
+  const secI = nextRoman();
+  const secII = nextRoman();
+  const secIII = nextRoman();
+
+  const templateContentHtml = report.contentAnalysis.byTemplateContent
+    .map((tpl) => {
+      const maxPairs = Math.max(tpl.topStrengths.length, tpl.topGaps.length);
+      const pairsRows = Array.from({ length: maxPairs }, (_, idx) => {
+        const s = tpl.topStrengths[idx];
+        const g = tpl.topGaps[idx];
+        return `
+          <tr>
+            <td style="background:#f0fdf4;">${s ? `<strong>N.° ${s.seq} (${pctFmt.format(s.favorablePct ?? 0)}%):</strong> ${escapeHtml(s.questionText)}` : "—"}</td>
+            <td style="background:#fef2f2;">${g ? `<strong>N.° ${g.seq} (${pctFmt.format(g.favorablePct ?? 0)}%):</strong> ${escapeHtml(g.questionText)}` : "—"}</td>
+          </tr>`;
+      }).join("");
+      return `
+        <h3>Desempeño por bloque / sección — ${escapeHtml(tpl.templateName)}${tpl.complianceAvgPct !== null ? ` (Promedio: ${pctFmt.format(tpl.complianceAvgPct)}%)` : ""}</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Sección / Bloque temático</th>
+              <th class="num">Ítems</th>
+              <th class="num">% Cumplimiento</th>
+              <th class="num">Logro / Sin alerta</th>
+              <th class="num">Moderado</th>
+              <th class="num">Brecha / Alerta</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tpl.sections
+              .map(
+                (sec) => `
+              <tr>
+                <td>${escapeHtml(sec.sectionTitle)}</td>
+                <td class="num">${sec.totalQuestions}</td>
+                <td class="num"><strong>${sec.complianceAvgPct !== null ? `${pctFmt.format(sec.complianceAvgPct)}%` : "Contextual"}</strong></td>
+                <td class="num">${sec.favorableCount}</td>
+                <td class="num">${sec.moderateCount}</td>
+                <td class="num">${sec.criticalCount}</td>
+              </tr>`,
+              )
+              .join("")}
+          </tbody>
+        </table>
+        ${
+          maxPairs > 0
+            ? `
+        <table>
+          <thead>
+            <tr>
+              <th style="width:50%;">Top 5 Fortalezas verificadas</th>
+              <th style="width:50%;">Top 5 Brechas / Alertas prioritarias</th>
+            </tr>
+          </thead>
+          <tbody>${pairsRows}</tbody>
+        </table>`
+            : ""
+        }
+      `;
+    })
+    .join("");
+
+  const secIV = nextRoman();
+
   const questionsHtml =
     includeQuestions && report.questionInsights.length > 0
       ? `
-      <h2>V. ANÁLISIS E INTERPRETACIÓN DE RESULTADOS POR PREGUNTA</h2>
+      <h2>${nextRoman()}. ANÁLISIS E INTERPRETACIÓN DE RESULTADOS POR PREGUNTA</h2>
       <table>
         <thead>
           <tr>
@@ -662,7 +979,7 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
               (q, idx) => `
             <tr>
               <td class="num"><strong>${idx + 1}</strong></td>
-              <td>${escapeHtml(q.questionText)}<br/><span class="muted">${isGenericAxis(q.axis) ? "" : `Eje: ${escapeHtml(q.axis)} · `}Base: ${numFmt.format(q.totalResponses)} resp.</span></td>
+              <td>${escapeHtml(q.questionText)}<br/><span class="muted">${escapeHtml(q.sectionTitle)}${isGenericAxis(q.axis) ? "" : ` · ${escapeHtml(q.axis)}`} · Base: ${numFmt.format(q.totalResponses)} resp.</span></td>
               <td>${q.distribution.map((d) => `${escapeHtml(d.label)}: <strong>${numFmt.format(d.value)}</strong> (${pctFmt.format(d.percentage)}%)`).join("<br/>")}</td>
               <td><strong>${escapeHtml(q.assessmentLabel)}:</strong> ${escapeHtml(q.interpretation)}</td>
             </tr>`,
@@ -672,10 +989,49 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
       </table>`
       : "";
 
+  const alertsHtml =
+    includeInstitutionAlerts && report.contentAnalysis.institutionAlerts.length > 0
+      ? `
+      <h2>${nextRoman()}. IIEE FOCALIZADAS CON OBSERVACIONES PARA SEGUIMIENTO (${numFmt.format(report.contentAnalysis.institutionAlerts.length)})</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>N.°</th>
+            <th>Cód. Mod.</th>
+            <th>Institución Educativa</th>
+            <th>Nivel</th>
+            <th>Distrito / REI</th>
+            <th class="num">Crít.</th>
+            <th class="num">Mod.</th>
+            <th>Observaciones detectadas</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${report.contentAnalysis.institutionAlerts
+            .map(
+              (ie, idx) => `
+            <tr>
+              <td class="num">${idx + 1}</td>
+              <td>${escapeHtml(ie.codigoModular)}</td>
+              <td><strong>${escapeHtml(ie.institucionName)}</strong></td>
+              <td>${escapeHtml(ie.nivel)}</td>
+              <td>${escapeHtml(ie.distrito)} · REI ${escapeHtml(ie.rei)}</td>
+              <td class="num"><strong>${ie.criticalCount}</strong></td>
+              <td class="num">${ie.moderateCount}</td>
+              <td>${ie.alerts.map((a) => `• <strong>N.° ${a.seq}:</strong> ${escapeHtml(a.questionText)}`).join("<br/>")}</td>
+            </tr>`,
+            )
+            .join("")}
+        </tbody>
+      </table>`
+      : "";
+
+  const qualNumeral = nextRoman();
+
   const annexHtml =
     includeAnnex && report.detailRows.length > 0
       ? `
-      <h2>${includeQuestions && report.questionInsights.length > 0 ? "VII" : "VI"}. ANEXO: INSTITUCIONES EDUCATIVAS MONITOREADAS (${numFmt.format(report.detailRows.length)})</h2>
+      <h2>${nextRoman()}. ANEXO: INSTITUCIONES EDUCATIVAS MONITOREADAS (${numFmt.format(report.detailRows.length)})</h2>
       <table>
         <thead>
           <tr>
@@ -710,8 +1066,6 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
         </tbody>
       </table>`
       : "";
-
-  const qualNumeral = includeQuestions && report.questionInsights.length > 0 ? "VI" : "V";
 
   const html = `<!DOCTYPE html>
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="es-PE">
@@ -758,7 +1112,7 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
     <tr><td class="label">CRITERIOS / ALCANCE</td><td>${escapeHtml(metadata.scopeSummary)}</td></tr>
   </table>
 
-  <h2>I. RESUMEN EJECUTIVO Y AVANCE GENERAL</h2>
+  <h2>${secI}. RESUMEN EJECUTIVO, AVANCE OPERATIVO E ÍNDICE DE RESULTADOS</h2>
   <table class="kpi-table">
     <thead>
       <tr>
@@ -767,7 +1121,8 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
         <th>En proceso</th>
         <th>% Cierre</th>
         <th>IIEE cubiertas</th>
-        ${report.summary.goalTotal !== null ? "<th>Meta asignada</th><th>% Cumplimiento</th>" : ""}
+        ${report.summary.goalTotal !== null ? "<th>Meta asignada</th><th>% Meta</th>" : ""}
+        ${report.contentAnalysis.overallCompliancePct !== null ? "<th>% Cumpl. ficha</th>" : ""}
       </tr>
     </thead>
     <tbody>
@@ -782,12 +1137,13 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
             ? `<td>${numFmt.format(report.summary.goalTotal)}</td><td>${pctFmt.format(report.summary.goalProgressPct)}%</td>`
             : ""
         }
+        ${report.contentAnalysis.overallCompliancePct !== null ? `<td>${pctFmt.format(report.contentAnalysis.overallCompliancePct)}%</td>` : ""}
       </tr>
     </tbody>
   </table>
   <p>${multilineToHtml(narrative.resumenGeneral)}</p>
 
-  <h2>II. RESULTADOS POR MONITOREO</h2>
+  <h2>${secII}. RESULTADOS POR MONITOREO</h2>
   <table>
     <thead>
       <tr>
@@ -822,7 +1178,7 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
     </tbody>
   </table>
 
-  <h2>III. RESULTADOS POR FICHA / INSTRUMENTO</h2>
+  <h2>${secIII}. RESULTADOS OPERATIVOS Y DESEMPEÑO POR FICHA Y BLOQUE TEMÁTICO</h2>
   <table>
     <thead>
       <tr>
@@ -833,12 +1189,14 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
         <th class="num">En proceso</th>
         <th class="num">% Cierre</th>
         <th class="num">IIEE</th>
+        <th class="num">% Cumpl.</th>
       </tr>
     </thead>
     <tbody>
       ${report.byTemplate
-        .map(
-          (row) => `
+        .map((row) => {
+          const comp = compByTemplate.get(row.ficha) ?? null;
+          return `
         <tr>
           <td>${escapeHtml(row.ficha)}</td>
           <td>${escapeHtml(row.monitoreo)}</td>
@@ -847,18 +1205,22 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
           <td class="num">${numFmt.format(row.enProceso)}</td>
           <td class="num"><strong>${pctFmt.format(row.cierrePct)}%</strong></td>
           <td class="num">${numFmt.format(row.instituciones)}</td>
-        </tr>`,
-        )
+          <td class="num"><strong>${comp !== null ? `${pctFmt.format(comp)}%` : "—"}</strong></td>
+        </tr>`;
+        })
         .join("")}
     </tbody>
   </table>
+  ${templateContentHtml}
 
-  <h2>IV. COBERTURA TERRITORIAL Y EVOLUCIÓN</h2>
+  <h2>${secIV}. COBERTURA TERRITORIAL Y CONCENTRACIÓN DE OBSERVACIONES</h2>
   ${coverageTable("Distribución por Distrito", report.byDistrict, "Distrito")}
   ${coverageTable("Distribución por Nivel Educativo", report.byLevel, "Nivel educativo")}
   ${coverageTable("Distribución por Red Educativa (REI)", report.byRei, "REI")}
+  ${report.contentAnalysis.institutionAlerts.length > 0 ? territorialAlertsHtml("Concentración de observaciones críticas por Distrito", report.contentAnalysis.territorialAlerts.byDistrict, "Distrito") : ""}
 
   ${questionsHtml}
+  ${alertsHtml}
 
   <h2>${qualNumeral}. LOGROS, DIFICULTADES Y RECOMENDACIONES</h2>
   <h3>Principales logros alcanzados</h3>
@@ -886,7 +1248,14 @@ export function exportSpecialistReportWord(options: SpecialistExportOptions): vo
    3. EXPORTACIÓN EXCEL CONSOLIDADO MULTI-HOJA (.XLSX — EXCELJS)
    ============================================================================ */
 export async function exportSpecialistReportExcel(options: SpecialistExportOptions): Promise<void> {
-  const { report, metadata, narrative, includeQuestions, includeAnnex } = options;
+  const {
+    report,
+    metadata,
+    narrative,
+    includeQuestions,
+    includeInstitutionAlerts = true,
+    includeAnnex,
+  } = options;
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = metadata.specialistName;
@@ -902,7 +1271,7 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
 
   // Hoja 1: Resumen y Narrativa
   const wsSummary = wb.addWorksheet("1. Resumen");
-  wsSummary.columns = [{ width: 30 }, { width: 78 }];
+  wsSummary.columns = [{ width: 34 }, { width: 78 }];
   wsSummary.addRow(["UGEL N.° 06 — ASGESE", metadata.reportTitle]);
   wsSummary.getRow(1).font = { bold: true, size: 13, color: { argb: "FF0C2242" } };
   wsSummary.addRow(["N.° de Informe", metadata.reportNumber || "—"]);
@@ -926,6 +1295,15 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
     const metaPctRow = wsSummary.addRow(["Cumplimiento de meta (%)", report.summary.goalProgressPct / 100]);
     metaPctRow.getCell(2).numFmt = "0.0%";
   }
+  if (report.contentAnalysis.overallCompliancePct !== null) {
+    const compRow = wsSummary.addRow([
+      "Índice promedio de cumplimiento de fichas (%)",
+      report.contentAnalysis.overallCompliancePct / 100,
+    ]);
+    compRow.getCell(2).numFmt = "0.0%";
+  }
+  wsSummary.addRow(["IIEE con alertas prioritarias", report.summary.runsWithCriticalAlerts]);
+
   wsSummary.addRow([]);
   wsSummary.addRow(["Sección cualitativa", "Contenido"]);
   styleHeaderRow(wsSummary, wsSummary.rowCount);
@@ -972,25 +1350,65 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
   });
   wsMon.autoFilter = "A1:J1";
 
-  // Hoja 3: Por Ficha
-  const wsTpl = wb.addWorksheet("3. Por Ficha");
+  // Hoja 3: Por Ficha y Bloques Temáticos
+  const compByTemplate = new Map(report.contentAnalysis.byTemplateContent.map((t) => [t.templateName, t.complianceAvgPct]));
+  const wsTpl = wb.addWorksheet("3. Fichas y Bloques");
   wsTpl.columns = [
     { header: "Instrumento / Ficha", width: 44 },
-    { header: "Monitoreo", width: 38 },
-    { header: "Total fichas", width: 14 },
-    { header: "Finalizadas", width: 14 },
-    { header: "En proceso", width: 14 },
-    { header: "% Cierre", width: 14 },
-    { header: "IIEE únicas", width: 14 },
+    { header: "Monitoreo / Bloque", width: 38 },
+    { header: "Total", width: 14 },
+    { header: "Finalizadas / Logro", width: 18 },
+    { header: "En proc. / Moderado", width: 18 },
+    { header: "% Cierre / Brecha", width: 18 },
+    { header: "IIEE / Evaluables", width: 16 },
+    { header: "% Cumplimiento", width: 16 },
   ];
   styleHeaderRow(wsTpl, 1);
   report.byTemplate.forEach((t) => {
-    const row = wsTpl.addRow([t.ficha, t.monitoreo, t.total, t.finalizadas, t.enProceso, t.cierrePct / 100, t.instituciones]);
+    const comp = compByTemplate.get(t.ficha) ?? null;
+    const row = wsTpl.addRow([
+      t.ficha,
+      t.monitoreo,
+      t.total,
+      t.finalizadas,
+      t.enProceso,
+      t.cierrePct / 100,
+      t.instituciones,
+      comp !== null ? comp / 100 : "",
+    ]);
     row.getCell(6).numFmt = "0.0%";
+    if (comp !== null) row.getCell(8).numFmt = "0.0%";
   });
-  wsTpl.autoFilter = "A1:G1";
 
-  // Hoja 4: Cobertura Territorial
+  if (report.contentAnalysis.bySection.length > 0) {
+    wsTpl.addRow([]);
+    const secHeadRow = wsTpl.addRow([
+      "Ficha",
+      "Sección / Bloque temático",
+      "Total ítems",
+      "Logro / Sin alerta",
+      "Moderado",
+      "Brecha / Alerta",
+      "Evaluables",
+      "% Cumplimiento",
+    ]);
+    styleHeaderRow(wsTpl, secHeadRow.number);
+    report.contentAnalysis.bySection.forEach((s) => {
+      const row = wsTpl.addRow([
+        s.templateName,
+        s.sectionTitle,
+        s.totalQuestions,
+        s.favorableCount,
+        s.moderateCount,
+        s.criticalCount,
+        s.evaluableQuestions,
+        s.complianceAvgPct !== null ? s.complianceAvgPct / 100 : "",
+      ]);
+      if (s.complianceAvgPct !== null) row.getCell(8).numFmt = "0.0%";
+    });
+  }
+
+  // Hoja 4: Cobertura Territorial y Alertas
   const wsCov = wb.addWorksheet("4. Cobertura");
   wsCov.columns = [
     { header: "Dimensión", width: 18 },
@@ -1005,7 +1423,16 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
   styleHeaderRow(wsCov, 1);
   const appendCoverage = (dim: string, items: CoverageSummaryRow[]) => {
     items.forEach((item) => {
-      const row = wsCov.addRow([dim, item.label, item.total, item.finalizadas, item.enProceso, item.cierrePct / 100, item.instituciones, item.sharePct / 100]);
+      const row = wsCov.addRow([
+        dim,
+        item.label,
+        item.total,
+        item.finalizadas,
+        item.enProceso,
+        item.cierrePct / 100,
+        item.instituciones,
+        item.sharePct / 100,
+      ]);
       row.getCell(6).numFmt = "0.0%";
       row.getCell(8).numFmt = "0.0%";
     });
@@ -1020,22 +1447,22 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
   if (includeQuestions && report.questionInsights.length > 0) {
     const wsQ = wb.addWorksheet("5. Preguntas");
     wsQ.columns = [
-      { header: "N.°", width: 8 },
-      { header: "Pregunta / Aspecto supervisado", width: 52 },
-      { header: "Eje", width: 16 },
-      { header: "Alternativa", width: 26 },
+      { header: "N.°", width: 7 },
+      { header: "Sección / Bloque", width: 32 },
+      { header: "Pregunta / Aspecto supervisado", width: 50 },
+      { header: "Alternativa", width: 22 },
       { header: "Cantidad", width: 12 },
       { header: "Porcentaje", width: 14 },
       { header: "Evaluación", width: 18 },
-      { header: "Interpretación automática", width: 64 },
+      { header: "Interpretación automática", width: 62 },
     ];
     styleHeaderRow(wsQ, 1);
     report.questionInsights.forEach((q, qIdx) => {
       q.distribution.forEach((d, idx) => {
         const row = wsQ.addRow([
           qIdx + 1,
+          q.sectionTitle,
           q.questionText,
-          isGenericAxis(q.axis) ? "General" : q.axis,
           d.label,
           d.value,
           d.percentage / 100,
@@ -1048,9 +1475,45 @@ export async function exportSpecialistReportExcel(options: SpecialistExportOptio
     wsQ.autoFilter = "A1:H1";
   }
 
-  // Hoja 6: Detalle IIEE
+  // Hoja 6: IIEE con Alertas (Listado Nominal para Seguimiento / Oficios)
+  if (includeInstitutionAlerts && report.contentAnalysis.institutionAlerts.length > 0) {
+    const wsAlerts = wb.addWorksheet("6. IIEE con Alertas");
+    wsAlerts.columns = [
+      { header: "N.°", width: 7 },
+      { header: "Cód. Modular", width: 15 },
+      { header: "Institución Educativa", width: 40 },
+      { header: "Nivel", width: 18 },
+      { header: "Distrito", width: 18 },
+      { header: "REI", width: 10 },
+      { header: "Especialista", width: 28 },
+      { header: "Alertas críticas", width: 15 },
+      { header: "Alertas moderadas", width: 16 },
+      { header: "Total alertas", width: 14 },
+      { header: "Detalle completo de observaciones", width: 72 },
+    ];
+    styleHeaderRow(wsAlerts, 1);
+    report.contentAnalysis.institutionAlerts.forEach((ie, idx) => {
+      const row = wsAlerts.addRow([
+        idx + 1,
+        ie.codigoModular,
+        ie.institucionName,
+        ie.nivel,
+        ie.distrito,
+        ie.rei,
+        ie.monitorName,
+        ie.criticalCount,
+        ie.moderateCount,
+        ie.totalAlerts,
+        ie.alerts.map((a) => `[${a.assessment === "critico" ? "CRÍTICA" : "MODERADA"}] N.° ${a.seq}: ${a.questionText}`).join("\n"),
+      ]);
+      row.getCell(11).alignment = { wrapText: true, vertical: "top" };
+    });
+    wsAlerts.autoFilter = "A1:K1";
+  }
+
+  // Hoja 7: Detalle Completo de IIEE Monitoreadas
   if (includeAnnex && report.detailRows.length > 0) {
-    const wsDet = wb.addWorksheet("6. Detalle IIEE");
+    const wsDet = wb.addWorksheet("7. Detalle IIEE");
     wsDet.columns = [
       { header: "Fecha", width: 14 },
       { header: "Especialista", width: 30 },

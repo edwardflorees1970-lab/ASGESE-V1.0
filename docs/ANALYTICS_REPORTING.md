@@ -18,9 +18,9 @@ El módulo **Reportes BI** (`/app/reportes-analiticos`, permiso `reportes_analit
 2. **Generador de Informe Técnico del Especialista (`Informe de monitoreo`):**
    - Selectores rápidos de **Especialista / Responsable** (con atajo *"Filtrar solo mis avances"*), **Monitoreo** y **Ficha / Instrumento**.
    - Encabezado formal editable (`N.° de Informe`, `Asunto`, `Destinatario`, `Especialista`, `Cargo / Área`).
-   - Consolidado real de **Avance general y Cumplimiento de meta** (integrado con `monitoreo_meta_avance`), **Resultados por Monitoreo**, **Resultados por Ficha**, **Cobertura territorial y mensual** y **Análisis con interpretación automática por pregunta** (*Logro alto / Avance moderado / Brecha prioritaria*).
-   - Sección editable de **Interpretación general, Logros, Dificultades y Recomendaciones** pre-redactada desde los datos reales + **Anexo opcional de IIEE monitoreadas**.
-   - Descarga directa en **PDF oficial A4 vertical** (con membrete `UGEL 06 — ASGESE`, barras vectoriales y bloque de firma), **Word editable (`.doc`)** y **Excel consolidado multi-hoja (`.xlsx`, 6 pestañas)**.
+   - Consolidado real de **Avance operativo y Cumplimiento de meta** (integrado con `monitoreo_meta_avance`), **Resultados por Monitoreo**, **Desempeño del contenido por Ficha y Bloque Temático** (índice de cumplimiento promedio por ficha y por sección real de `form_section`, Top 5 Fortalezas vs. Top 5 Brechas Prioritarias), **Cobertura territorial y concentración de observaciones por Distrito/Nivel/REI**, **Análisis con interpretación automática por pregunta** (*Logro alto / Sin alerta / Avance moderado / Brecha prioritaria / Dato contextual*, reconociendo polaridad inversa y preguntas contextuales) y **Listado nominal focalizado de IIEE con observaciones** (filtrable por pregunta, distrito y criticidad).
+   - Sección editable de **Interpretación general, Logros, Dificultades y Recomendaciones** pre-redactada desde los datos reales + **Anexo compacto de IIEE monitoreadas**.
+   - Descarga directa en **PDF oficial A4 vertical** (con Escudo del Perú, marca UGEL 06 y membrete `MINEDU · DRELM · UGEL 06 · ASGESE`, barras vectoriales y bloque de firma), **Word editable (`.doc`)** y **Excel consolidado multi-hoja (`.xlsx`, hasta 7 pestañas incluyendo `6. IIEE con Alertas`)**.
 3. **Exportación e impresión oficial:**
    - **Excel (`.xlsx`)** con tipado nativo (enteros, porcentajes, fechas) y autofiltro.
    - **CSV (`.csv`)** en UTF-8 con BOM.
@@ -51,7 +51,7 @@ La migración `2026-08-01_analytics_reporting.sql` provee:
 - `src/components/reports/BiInspectorPanel.tsx`: panel derecho acoplable estilo Power BI (`Visuales`, `Campos`, `Filtros` en acordeón con validación inline) y Bottom Sheet móvil.
 - `src/components/reports/BiStudioView.tsx`: lienzo con cuadrícula de puntos, *Smart Narrative*, tarjetas seleccionables (dimensiones + preguntas/variables) y hoja dedicada `BiPivotSheetView` con mapa de calor.
 - `src/components/reports/QuestionResultsReportView.tsx`, `ExecutiveReportView.tsx`, `MonitorDetailReportView.tsx` y `ReportCharts.tsx`: hojas analíticas especializadas con soporte completo claro/oscuro.
-- `src/lib/specialistReportBuilder.ts` y `src/lib/specialistReportExport.ts`: motor de consolidación del informe del especialista (metas, monitoreos, fichas, cobertura, interpretación automática por ítem y redacción cualitativa editable) y exportadores PDF A4 vertical, Word `.doc` y Excel multi-hoja `.xlsx`.
+- `src/lib/specialistReportApi.ts`, `src/lib/specialistReportBuilder.ts` y `src/lib/specialistReportExport.ts`: consulta de estructura real de fichas/secciones (`form_section`/`form_question`) y alertas por IE (`form_answer`), motor de consolidación e interpretación ASGESE y exportadores PDF A4 vertical, Word `.doc` y Excel multi-hoja `.xlsx`.
 - `src/components/reports/SpecialistReportView.tsx`: vista interactiva de edición y descarga del Informe de Monitoreo del Especialista.
 - `src/lib/analyticsReportPdf.ts` y `src/lib/analyticsReportExport.ts`: exportación oficial a PDF, Excel y CSV.
 
